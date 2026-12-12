@@ -95,6 +95,7 @@ struct GestureDetailView: View {
                 shapeSection(g)
                 whereSection(g)
                 actionSection(g)
+                colorSection(g)
                 deleteRow(g)
             }
             .padding(.horizontal, 28)
@@ -111,7 +112,8 @@ struct GestureDetailView: View {
             AnimatedGlyph(drawing: g.samples.last ?? [], hue: g.hue, lineWidth: 4, autoplay: heroAutoplay)
                 .padding(10)
                 .frame(width: 112, height: 112 / CGFloat(Ink.trackpadAspect))
-                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.panel))
+                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.tint(g.hue).opacity(0.14)))
+                .animation(Theme.spring, value: Theme.snap(g.hue))
                 .help("Hover to replay how this shape is drawn")
                 .accessibilityLabel("Preview of the \(g.name) shape")
 
@@ -150,7 +152,7 @@ struct GestureDetailView: View {
     // MARK: Shape
 
     private func shapeSection(_ g: Gesture) -> some View {
-        DetailSection(title: "Shape", subtitle: "\(g.samples.count) of 8 samples") {
+        DetailSection(title: "Shape", subtitle: "\(g.samples.count) of 8 samples", symbol: "scribble.variable", tint: Color(nsColor: .systemPink)) {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 110, maximum: 140), spacing: 8)], spacing: 8) {
                 ForEach(Array(g.samples.enumerated()), id: \.offset) { pair in
                     SampleTile(drawing: pair.element, hue: g.hue) {
@@ -175,7 +177,7 @@ struct GestureDetailView: View {
     // MARK: Where
 
     private func whereSection(_ g: Gesture) -> some View {
-        DetailSection(title: "Where", subtitle: "") {
+        DetailSection(title: "Where", symbol: "macwindow", tint: Color(nsColor: .systemTeal)) {
             ScopePicker(scope: scopeBinding)
         }
     }
@@ -183,12 +185,9 @@ struct GestureDetailView: View {
     // MARK: Action
 
     private func actionSection(_ g: Gesture) -> some View {
-        DetailSection(title: "Action", subtitle: "") {
+        DetailSection(title: "Action", symbol: "bolt.fill", tint: Color(nsColor: .systemOrange)) {
             HStack(spacing: 12) {
-                Image(systemName: g.action.symbol)
-                    .font(.title3)
-                    .foregroundStyle(Color.secondary)
-                    .frame(width: 28)
+                IconTile(symbol: g.action.symbol, color: Theme.actionColor(g.action), size: 28)
 
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 8) {
@@ -222,6 +221,14 @@ struct GestureDetailView: View {
         return a.category?.rawValue ?? "Action"
     }
 
+    // MARK: Color
+
+    private func colorSection(_ g: Gesture) -> some View {
+        DetailSection(title: "Color", symbol: "paintpalette", tint: Color(nsColor: .systemPurple)) {
+            HueSwatches(hue: binding(\.hue, Theme.defaultHue))
+        }
+    }
+
     // MARK: Delete
 
     private func deleteRow(_ g: Gesture) -> some View {
@@ -249,11 +256,16 @@ struct GestureDetailView: View {
 struct DetailSection<Content: View>: View {
     let title: String
     var subtitle: String = ""
+    var symbol: String? = nil
+    var tint: Color = Color.accentColor
     @ViewBuilder var content: () -> Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
+                if let symbol = symbol {
+                    IconTile(symbol: symbol, color: tint, size: 18)
+                }
                 Text(title)
                     .font(.headline)
                 if !subtitle.isEmpty {
@@ -290,13 +302,16 @@ struct TestItPanel: View {
 
     @State private var outcome: Outcome? = nil
     @State private var token: Int = 0
+    @State private var bounce: Int = 0
 
     var body: some View {
         HStack(spacing: 8) {
             if isHit {
                 Image(systemName: "checkmark")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(Theme.tint(gesture.hue))
+                    .symbolEffect(.bounce, value: bounce)
+                    .onAppear { bounce += 1 }
             } else {
                 Image(systemName: "hand.draw")
                     .font(.caption)
@@ -408,7 +423,7 @@ struct SampleTile: View {
     var body: some View {
         ZStack(alignment: .topTrailing) {
             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(hovering ? Theme.panelRaised : Theme.panel)
+                .fill(Theme.tint(hue).opacity(hovering ? 0.20 : 0.12))
             GlyphView(drawing: drawing, hue: hue, lineWidth: 3)
                 .aspectRatio(1, contentMode: .fit)
                 .padding(8)

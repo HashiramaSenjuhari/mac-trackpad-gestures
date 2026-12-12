@@ -25,10 +25,7 @@ struct ActionSummaryLine: View {
 
     var body: some View {
         HStack(spacing: 7) {
-            Image(systemName: action.symbol)
-                .font(compact ? .caption : .subheadline)
-                .foregroundStyle(Color.secondary)
-                .frame(width: 16)
+            IconTile(symbol: action.symbol, color: Theme.actionColor(action), size: compact ? 16 : 18)
             Text(action.title)
                 .font(compact ? .caption : .subheadline)
                 .foregroundStyle(Color.secondary)
@@ -153,7 +150,7 @@ private struct TemplateGalleryCard: View {
         .padding(12)
         .background(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(hovering ? Theme.panelRaised : Theme.panel)
+                .fill(Theme.tint(template.hue).opacity(hovering ? 0.20 : 0.14))
         )
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.15), value: hovering)

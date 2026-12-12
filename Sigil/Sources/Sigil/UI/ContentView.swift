@@ -244,9 +244,9 @@ struct SidebarView: View {
     var body: some View {
         List(selection: $selection) {
             Section("Library") {
-                row("All Gestures", symbol: "square.grid.2x2", count: store.gestures.count)
+                row("All Gestures", symbol: "square.grid.2x2", color: Color(nsColor: .systemBlue), count: store.gestures.count)
                     .tag(SidebarItem.library(.all))
-                row("Everywhere", symbol: "globe", count: store.gestures.filter { $0.isGlobal }.count)
+                row("Everywhere", symbol: "globe", color: Color(nsColor: .systemTeal), count: store.gestures.filter { $0.isGlobal }.count)
                     .tag(SidebarItem.library(.everywhere))
                 ForEach(scopedBundleIDs(store.gestures), id: \.self) { b in
                     appRow(b)
@@ -254,9 +254,9 @@ struct SidebarView: View {
                 }
             }
             Section("Discover") {
-                row("Templates", symbol: "wand.and.stars", count: nil)
+                row("Templates", symbol: "sparkles", color: Color(nsColor: .systemOrange), count: nil)
                     .tag(SidebarItem.templates)
-                row("Action Library", symbol: "square.stack.3d.up", count: nil)
+                row("Action Library", symbol: "books.vertical", color: Color(nsColor: .systemPurple), count: nil)
                     .tag(SidebarItem.actions)
             }
         }
@@ -266,10 +266,9 @@ struct SidebarView: View {
         }
     }
 
-    private func row(_ title: String, symbol: String, count: Int?) -> some View {
+    private func row(_ title: String, symbol: String, color: Color, count: Int?) -> some View {
         HStack(spacing: 9) {
-            Image(systemName: symbol)
-                .frame(width: 18)
+            IconTile(symbol: symbol, color: color, size: 20)
             Text(title)
             Spacer(minLength: 4)
             countText(count)
@@ -287,7 +286,7 @@ struct SidebarView: View {
                     Image(systemName: "app.dashed").resizable().scaledToFit().padding(2)
                 }
             }
-            .frame(width: 18, height: 18)
+            .frame(width: 20, height: 20)
             Text(appName(bundleID: bundleID)).lineLimit(1)
             Spacer(minLength: 4)
             countText(n)

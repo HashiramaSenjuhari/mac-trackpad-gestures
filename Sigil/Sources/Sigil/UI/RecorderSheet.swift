@@ -100,7 +100,7 @@ struct RecorderSheet: View {
     private func onAppearSetup() {
         model.limit = max(0, 8 - (existing?.samples.count ?? 0))
         if existingID == nil {
-            hue = Theme.hues[store.gestures.count % Theme.hues.count]
+            hue = nextFreeHue()
             if let p = presetAction { action = p }
         }
         startRecording()
@@ -111,6 +111,13 @@ struct RecorderSheet: View {
                 engine.debugShow(ink: t, result: nil, overlay: false)
             }
         }
+    }
+
+    /// Next palette colour no existing gesture uses; cycles once all are taken.
+    private func nextFreeHue() -> Double {
+        let used = Set(store.gestures.map { Theme.snap($0.hue) })
+        if let free = Theme.hues.first(where: { !used.contains($0) }) { return free }
+        return Theme.hues[store.gestures.count % Theme.hues.count]
     }
 
     // MARK: Step 1 — capture
@@ -232,7 +239,7 @@ struct RecorderSheet: View {
                     whereCard
                     Spacer(minLength: 0)
                 }
-                .frame(width: 320)
+                .frame(width: 440)
 
                 ActionPicker(action: $action, hue: hue)
                     .frame(height: 380)
@@ -260,7 +267,7 @@ struct RecorderSheet: View {
             }
         }
         .padding(24)
-        .frame(width: 960)
+        .frame(width: 1020)
     }
 
     private var previewGesture: Gesture {
@@ -277,7 +284,8 @@ struct RecorderSheet: View {
                 GlyphView(drawing: model.samples.last ?? [], hue: hue, lineWidth: 3)
                     .padding(6)
                     .frame(width: 48, height: 48)
-                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.panel))
+                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.tint(hue).opacity(0.14)))
+                    .animation(Theme.spring, value: Theme.snap(hue))
 
                 TextField("Gesture name", text: $name)
                     .textFieldStyle(.plain)
@@ -290,6 +298,8 @@ struct RecorderSheet: View {
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
             .sigilCard(radius: 10)
+            HueSwatches(hue: $hue)
+                .padding(.top, 4)
         }
     }
 
@@ -340,7 +350,9 @@ struct RecorderCanvas: View {
         let active = engine.drawing
         ZStack {
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(flash ? Theme.panelRaised : Theme.panel)
+                .fill(Theme.tint(hue).opacity(active ? 0.10 : 0.06))
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(Color.primary.opacity(flash ? 0.06 : 0))
             LiveCanvas(live: engine.live, hue: hue, lineWidth: 5)
                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
 
@@ -355,6 +367,7 @@ struct RecorderCanvas: View {
         }
         .aspectRatio(CGFloat(Ink.trackpadAspect), contentMode: .fit)
         .animation(.easeOut(duration: 0.2), value: active)
+        .animation(Theme.spring, value: Theme.snap(hue))
         .onChange(of: flashTick) { _, _ in
             flash = true
             DispatchQueue.main.async {

@@ -167,11 +167,11 @@ struct ActionPicker: View {
     private var categoryList: some View {
         ScrollView {
             VStack(spacing: 3) {
-                CategoryRow(title: "All Actions", symbol: "square.grid.3x3", selected: category == nil && search.isEmpty, hue: hue) {
+                CategoryRow(title: "All Actions", symbol: "square.grid.3x3", selected: category == nil && search.isEmpty, hue: hue, color: Theme.categoryColor(nil)) {
                     withAnimation(Theme.spring) { category = nil; search = ""; configuring = nil }
                 }
                 ForEach(ActionCategory.allCases) { c in
-                    CategoryRow(title: c.rawValue, symbol: c.symbol, selected: category == c && search.isEmpty, hue: hue) {
+                    CategoryRow(title: c.rawValue, symbol: c.symbol, selected: category == c && search.isEmpty, hue: hue, color: Theme.categoryColor(c)) {
                         withAnimation(Theme.spring) { category = c; search = ""; configuring = nil }
                     }
                 }
@@ -197,9 +197,12 @@ struct ActionPicker: View {
                     .font(.subheadline)
                     .help("Back to the list of actions")
                     Spacer()
-                    Label(c.title, systemImage: c.symbol)
-                        .font(.subheadline)
-                        .foregroundStyle(Color.secondary)
+                    HStack(spacing: 8) {
+                        IconTile(symbol: c.symbol, color: Theme.categoryColor(c.category), size: 20)
+                        Text(c.title)
+                            .font(.subheadline)
+                            .foregroundStyle(Color.secondary)
+                    }
                 }
                 configurator(c)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -270,16 +273,14 @@ struct CategoryRow: View {
     let symbol: String
     let selected: Bool
     let hue: Double
+    var color: Color = Color(nsColor: .systemGray)
     let action: () -> Void
     @State private var hovering = false
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: 8) {
-                Image(systemName: symbol)
-                    .font(.body)
-                    .frame(width: 20)
-                    .foregroundStyle(Color.secondary)
+                IconTile(symbol: symbol, color: color, size: 20)
                 Text(title)
                     .font(.body)
                     .lineLimit(1)
@@ -309,18 +310,15 @@ struct ActionTile: View {
     @State private var hovering = false
 
     private var fill: Color {
-        if selected { return Color.accentColor.opacity(0.14) }
-        return hovering ? Theme.panelRaised : Theme.panel
+        if selected { return Color.accentColor.opacity(hovering ? 0.20 : 0.14) }
+        return hovering ? Color.primary.opacity(0.10) : Theme.panel
     }
 
     var body: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .top) {
-                    Image(systemName: entry.symbol)
-                        .font(.title3)
-                        .foregroundStyle(Color.secondary)
-                        .frame(height: 24)
+                    IconTile(symbol: entry.symbol, color: Theme.categoryColor(entry.category), size: 28)
                     Spacer(minLength: 0)
                     if entry.needsAccessibility {
                         Image(systemName: "hand.raised")
@@ -332,6 +330,7 @@ struct ActionTile: View {
                         Image(systemName: "checkmark")
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(Color.accentColor)
+                            .transition(.scale.combined(with: .opacity))
                     }
                 }
                 Spacer(minLength: 0)
@@ -349,11 +348,16 @@ struct ActionTile: View {
             .background(
                 RoundedRectangle(cornerRadius: 8, style: .continuous).fill(fill)
             )
+            .overlay(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(Color.accentColor.opacity(selected ? 0.55 : 0), lineWidth: 1.5)
+            )
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.12), value: hovering)
+        .animation(Theme.spring, value: selected)
         .accessibilityLabel("\(entry.title), \(entry.subtitle)")
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
@@ -520,8 +524,11 @@ struct URLConfigurator: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Website address")
-                .font(.headline)
+            HStack(spacing: 8) {
+                IconTile(symbol: "globe", color: Theme.categoryColor(.web), size: 22)
+                Text("Website address")
+                    .font(.headline)
+            }
             TextField("https://example.com", text: $text)
                 .textFieldStyle(.plain)
                 .font(.body)
@@ -585,9 +592,7 @@ struct FileConfigurator: View {
                     .truncationMode(.middle)
                     .multilineTextAlignment(.center)
             } else {
-                Image(systemName: "doc.badge.plus")
-                    .font(.system(size: 36, weight: .light))
-                    .foregroundStyle(Color.secondary)
+                IconTile(symbol: "doc.badge.plus", color: Theme.categoryColor(.web), size: 44)
                 Text("Pick a file or folder to open")
                     .font(.body)
                     .foregroundStyle(Color.secondary)
@@ -699,9 +704,7 @@ struct ShortcutConfigurator: View {
             action = GestureAction.shortcut(name: n)
         } label: {
             HStack(spacing: 10) {
-                Image(systemName: "square.2.layers.3d")
-                    .foregroundStyle(Color.secondary)
-                    .frame(width: 22)
+                IconTile(symbol: "square.2.layers.3d", color: Theme.categoryColor(.automation), size: 22)
                 Text(n).font(.body)
                 Spacer()
                 if sel { Image(systemName: "checkmark").font(.caption.weight(.semibold)).foregroundStyle(Color.accentColor) }

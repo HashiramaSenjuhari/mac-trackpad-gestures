@@ -292,7 +292,7 @@ struct FilterChip: View {
     @State private var hovering = false
 
     private var fill: Color {
-        if selected { return Color.accentColor.opacity(0.14) }
+        if selected { return Color.accentColor }
         return Color.primary.opacity(hovering ? 0.10 : 0.06)
     }
 
@@ -308,12 +308,12 @@ struct FilterChip: View {
                 Text(title)
                 if let c = count {
                     Text("\(c)")
-                        .foregroundStyle(Color.secondary)
+                        .foregroundStyle(selected ? Color.white.opacity(0.8) : Color.secondary)
                         .monospacedDigit()
                 }
             }
             .font(.subheadline)
-            .foregroundStyle(selected ? Color.accentColor : Color.primary)
+            .foregroundStyle(selected ? Color.white : Color.primary)
             .padding(.horizontal, 10)
             .padding(.vertical, 4)
             .background(Capsule().fill(fill))
@@ -321,6 +321,7 @@ struct FilterChip: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
+        .animation(Theme.spring, value: selected)
         .animation(.easeOut(duration: 0.12), value: hovering)
         .accessibilityLabel(title)
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -391,6 +392,7 @@ struct GestureCard: View {
 
     @State private var hovering = false
     @State private var replay = 0
+    @State private var pressed = false
 
     private var hue: Double { gesture.hue }
 
@@ -400,6 +402,19 @@ struct GestureCard: View {
     }
 
     var body: some View {
+        cardBody
+            .scaleEffect(pressed ? 0.98 : 1)
+            .animation(.easeOut(duration: 0.12), value: pressed)
+            .opacity(gesture.enabled ? 1 : 0.45)
+            .animation(Theme.spring, value: gesture.enabled)
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { _ in pressed = true }
+                    .onEnded { _ in pressed = false }
+            )
+    }
+
+    private var cardBody: some View {
         VStack(alignment: .leading, spacing: 10) {
             tile
             Text(gesture.name.isEmpty ? "Untitled" : gesture.name)
@@ -419,7 +434,6 @@ struct GestureCard: View {
         .background(
             RoundedRectangle(cornerRadius: 10, style: .continuous).fill(fill)
         )
-        .opacity(gesture.enabled ? 1 : 0.62)
         .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         .onHover { inside in
             withAnimation(.easeOut(duration: 0.12)) { hovering = inside }
@@ -434,7 +448,7 @@ struct GestureCard: View {
 
     private var tile: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.panel)
+            RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.tint(hue).opacity(hovering ? 0.20 : 0.14))
             AnimatedGlyph(drawing: gesture.samples.first ?? [], hue: hue, lineWidth: 3)
                 .replaying(replay)
                 .frame(width: 88, height: 88)
@@ -485,9 +499,7 @@ struct NewGestureCard: View {
     var body: some View {
         Button(action: action) {
             VStack(spacing: 8) {
-                Image(systemName: "plus")
-                    .font(.title)
-                    .foregroundStyle(Color.accentColor)
+                IconTile(symbol: "plus", color: Color(nsColor: .systemBlue), size: 36)
                 Text("New Gesture")
                     .font(.headline)
                     .foregroundStyle(Color.primary)
@@ -517,9 +529,7 @@ struct TemplateCard: View {
     var body: some View {
         Button(action: action) {
             VStack(spacing: 8) {
-                Image(systemName: "square.on.square")
-                    .font(.title)
-                    .foregroundStyle(Color.secondary)
+                IconTile(symbol: "sparkles", color: Color(nsColor: .systemOrange), size: 36)
                 Text("Start from a template")
                     .font(.headline)
                     .foregroundStyle(Color.primary)
@@ -587,7 +597,8 @@ struct GestureListRow: View {
         .background(
             RoundedRectangle(cornerRadius: 10, style: .continuous).fill(fill)
         )
-        .opacity(gesture.enabled ? 1 : 0.62)
+        .opacity(gesture.enabled ? 1 : 0.45)
+        .animation(Theme.spring, value: gesture.enabled)
         .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         .onHover { inside in
             withAnimation(.easeOut(duration: 0.12)) { hovering = inside }
@@ -602,7 +613,7 @@ struct GestureListRow: View {
 
     private var glyphTile: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.panel)
+            RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.tint(hue).opacity(hovering ? 0.20 : 0.14))
             AnimatedGlyph(drawing: gesture.samples.first ?? [], hue: hue, lineWidth: 2.6)
                 .replaying(replay)
                 .padding(6)
@@ -618,11 +629,11 @@ struct NewGestureRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 6) {
-                Image(systemName: "plus")
+                IconTile(symbol: "plus", color: Color(nsColor: .systemBlue), size: 22)
                 Text("New Gesture")
             }
             .font(.body)
-            .foregroundStyle(Color.accentColor)
+            .foregroundStyle(Color.primary)
             .frame(maxWidth: .infinity)
             .frame(height: 40)
             .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -641,7 +652,7 @@ struct TemplateRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 6) {
-                Image(systemName: "square.on.square")
+                IconTile(symbol: "sparkles", color: Color(nsColor: .systemOrange), size: 22)
                 Text("Start from a template")
             }
             .font(.body)

@@ -21,7 +21,54 @@ enum Theme {
     static let tertiary = Color(nsColor: .tertiaryLabelColor)
     static let defaultHue: Double = 0.58
 
-    static let hues: [Double] = [0.0, 0.06, 0.12, 0.25, 0.38, 0.47, 0.54, 0.62, 0.72, 0.82, 0.92]
+    // Apple's own system palette (adapts to Light/Dark like Shortcuts and Reminders).
+    // A gesture's stored `hue` picks its colour from here; text never uses it.
+    static let palette: [(name: String, hue: Double, color: Color)] = [
+        ("Red", 0.00, Color(nsColor: .systemRed)),
+        ("Orange", 0.08, Color(nsColor: .systemOrange)),
+        ("Yellow", 0.13, Color(nsColor: .systemYellow)),
+        ("Green", 0.36, Color(nsColor: .systemGreen)),
+        ("Mint", 0.45, Color(nsColor: .systemMint)),
+        ("Teal", 0.50, Color(nsColor: .systemTeal)),
+        ("Cyan", 0.54, Color(nsColor: .systemCyan)),
+        ("Blue", 0.58, Color(nsColor: .systemBlue)),
+        ("Indigo", 0.66, Color(nsColor: .systemIndigo)),
+        ("Purple", 0.76, Color(nsColor: .systemPurple)),
+        ("Pink", 0.92, Color(nsColor: .systemPink)),
+    ]
+    static var hues: [Double] { palette.map { $0.hue } }
+
+    private static func nearest(_ hue: Double) -> (name: String, hue: Double, color: Color) {
+        let h = wrap(hue)
+        var best = palette[7]
+        var bestD = 2.0
+        for p in palette {
+            let d = abs(p.hue - h)
+            let circ = min(d, 1 - d)
+            if circ < bestD { bestD = circ; best = p }
+        }
+        return best
+    }
+
+    /// The gesture's colour (ink, glyph tile, result checkmark). Never used for text.
+    static func tint(_ hue: Double) -> Color { nearest(hue).color }
+    static func tintName(_ hue: Double) -> String { nearest(hue).name }
+    static func snap(_ hue: Double) -> Double { nearest(hue).hue }
+
+    /// System Settings-style colour per action category (used for icon tiles).
+    static func categoryColor(_ c: ActionCategory?) -> Color {
+        guard let c = c else { return Color(nsColor: .systemGray) }
+        switch c {
+        case .apps: return Color(nsColor: .systemBlue)
+        case .windows: return Color(nsColor: .systemIndigo)
+        case .tabs: return Color(nsColor: .systemTeal)
+        case .desktop: return Color(nsColor: .systemPurple)
+        case .system: return Color(nsColor: .systemGray)
+        case .web: return Color(nsColor: .systemGreen)
+        case .automation: return Color(nsColor: .systemOrange)
+        }
+    }
+    static func actionColor(_ a: GestureAction) -> Color { categoryColor(a.category) }
 
     static func wrap(_ h: Double) -> Double {
         let r = h.truncatingRemainder(dividingBy: 1)
@@ -191,9 +238,9 @@ struct HueSwatches: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            ForEach(Theme.hues, id: \.self) { h in
-                Swatch(hue: h, selected: abs(Theme.wrap(hue) - h) < 0.005) {
-                    withAnimation(Theme.spring) { hue = h }
+            ForEach(Theme.palette, id: \.hue) { p in
+                Swatch(hue: p.hue, name: p.name, selected: Theme.snap(hue) == p.hue) {
+                    withAnimation(Theme.spring) { hue = p.hue }
                 }
             }
         }
@@ -202,6 +249,7 @@ struct HueSwatches: View {
 
 private struct Swatch: View {
     let hue: Double
+    let name: String
     let selected: Bool
     let action: () -> Void
     @State private var hovering = false
@@ -209,19 +257,20 @@ private struct Swatch: View {
     var body: some View {
         Button(action: action) {
             ZStack {
-                Circle().fill(Theme.gradient(hue)).frame(width: 22, height: 22)
+                Circle().fill(Theme.tint(hue).gradient).frame(width: 20, height: 20)
                 if selected {
-                    Circle().strokeBorder(Color.white, lineWidth: 2).frame(width: 30, height: 30)
+                    Circle().strokeBorder(Color.primary.opacity(0.85), lineWidth: 2).frame(width: 28, height: 28)
+                } else if hovering {
+                    Circle().strokeBorder(Color.primary.opacity(0.25), lineWidth: 1).frame(width: 28, height: 28)
                 }
             }
-            .frame(width: 32, height: 32)
-            .scaleEffect(hovering ? 1.12 : 1)
-            .shadow(color: Theme.accent(hue).opacity(selected ? 0.6 : 0), radius: 6)
+            .frame(width: 30, height: 30)
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.12), value: hovering)
-        .accessibilityLabel("Color")
+        .help(name)
+        .accessibilityLabel(name)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
@@ -300,5 +349,28 @@ struct AccessibilityBanner: View {
             let now = Permissions.accessibility
             if now != trusted { withAnimation(Theme.spring) { trusted = now } }
         }
+    }
+}
+
+
+// MARK: - Icon tile
+
+/// System Settings–style icon: white SF Symbol on a coloured rounded square
+/// (with the system's own subtle `Color.gradient`). This is where Sigil's colour lives.
+struct IconTile: View {
+    let symbol: String
+    let color: Color
+    var size: CGFloat = 22
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: size * 0.52, weight: .semibold))
+            .foregroundStyle(Color.white)
+            .frame(width: size, height: size)
+            .background(
+                RoundedRectangle(cornerRadius: size * 0.24, style: .continuous)
+                    .fill(color.gradient)
+            )
+            .accessibilityHidden(true)
     }
 }

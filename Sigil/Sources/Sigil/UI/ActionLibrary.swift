@@ -50,7 +50,10 @@ struct ActionLibraryView: View {
         let items: [CatalogEntry] = entries.filter { $0.category == cat }
         if !items.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
-                SectionHeader(title: cat.rawValue, symbol: cat.symbol, trailing: "\(items.count)")
+                HStack(spacing: 8) {
+                    IconTile(symbol: cat.symbol, color: Theme.categoryColor(cat), size: 20)
+                    SectionHeader(title: cat.rawValue, symbol: cat.symbol, trailing: "\(items.count)")
+                }
                 VStack(spacing: 0) {
                     ForEach(Array(items.enumerated()), id: \.element.id) { idx, entry in
                         ActionRow(entry: entry,
@@ -114,10 +117,7 @@ private struct ActionRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: entry.symbol)
-                .font(.body)
-                .foregroundStyle(Color.secondary)
-                .frame(width: 28, height: 28)
+            IconTile(symbol: entry.symbol, color: Theme.categoryColor(entry.category), size: 28)
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
@@ -150,7 +150,7 @@ private struct ActionRow: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
-        .background(hovering ? Color.primary.opacity(0.04) : Color.clear)
+        .background(hovering ? Color.primary.opacity(0.06) : Color.clear)
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.12), value: hovering)
         .accessibilityElement(children: .contain)
@@ -178,7 +178,7 @@ private struct ActionRow: View {
                         GlyphView(drawing: g.samples.first ?? [], hue: g.hue, lineWidth: 1.8)
                             .frame(width: 26, height: 26)
                             .background(RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .fill(Theme.panel))
+                                .fill(Theme.tint(g.hue).opacity(0.14)))
                     }
                     .buttonStyle(.plain)
                     .help(g.name)

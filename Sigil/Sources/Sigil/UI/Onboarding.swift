@@ -106,7 +106,7 @@ struct OnboardingView: View {
         HStack(spacing: 8) {
             ForEach(0..<pageCount, id: \.self) { i in
                 Circle()
-                    .fill(i == page ? Color.primary.opacity(0.6) : Color.primary.opacity(0.2))
+                    .fill(i == page ? Color.accentColor : Color.primary.opacity(0.2))
                     .frame(width: 7, height: 7)
             }
         }
@@ -174,7 +174,7 @@ private struct WelcomePage: View {
                 .id(current.id)
                 .padding(18)
                 .frame(width: 200, height: 200 / CGFloat(Ink.trackpadAspect) * 1.25)
-                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.panel))
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.tint(current.hue).opacity(0.14)))
                 .animation(.easeInOut(duration: 0.5), value: index)
                 .accessibilityHidden(true)
 
@@ -348,7 +348,11 @@ private struct StarterCard: View {
                 .padding(10)
                 .background(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(on ? Color.accentColor.opacity(0.14) : (hovering && !alreadyAdded ? Theme.panelRaised : Theme.panel))
+                        .fill(Theme.tint(template.hue).opacity(hovering && !alreadyAdded ? 0.20 : 0.14))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .strokeBorder(Color.accentColor.opacity(on ? 0.55 : 0), lineWidth: 1.5)
                 )
                 .overlay(alignment: .topTrailing) { badge }
                 .opacity(alreadyAdded ? 0.55 : 1)
@@ -357,6 +361,7 @@ private struct StarterCard: View {
         .disabled(alreadyAdded)
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.14), value: hovering)
+        .animation(Theme.spring, value: on)
         .accessibilityLabel("\(template.name), \(template.action.title)")
         .accessibilityValue(alreadyAdded ? "Already added" : (on ? "Selected" : "Not selected"))
         .accessibilityAddTraits(on ? .isSelected : [])
@@ -369,10 +374,12 @@ private struct StarterCard: View {
                 .font(.caption)
                 .foregroundStyle(Color.secondary)
                 .padding(8)
-        } else if on {
+        } else {
             Image(systemName: "checkmark")
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(Color.accentColor)
+                .symbolEffect(.bounce, value: on)
+                .opacity(on ? 1 : 0)
                 .padding(8)
         }
     }

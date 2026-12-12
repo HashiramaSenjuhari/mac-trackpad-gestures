@@ -353,10 +353,7 @@ struct ActionLine: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Image(systemName: action.symbol)
-                .font(.system(size: size - 2))
-                .foregroundStyle(Color.secondary)
-                .frame(width: size + 3)
+            IconTile(symbol: action.symbol, color: Theme.actionColor(action), size: size + 4)
             Text(action.title)
                 .font(.system(size: size))
                 .foregroundStyle(Color.primary)
@@ -467,14 +464,12 @@ struct ActionSentence: View {
     private var miniGlyph: some View {
         GlyphView(drawing: gesture.samples.first ?? [], hue: gesture.hue, lineWidth: 1.8)
             .frame(width: 24, height: 24)
-            .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Theme.panel))
+            .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Theme.tint(gesture.hue).opacity(0.14)))
     }
 
     private var actionChip: some View {
         HStack(spacing: 6) {
-            Image(systemName: gesture.action.symbol)
-                .font(.system(size: 12))
-                .foregroundStyle(Color.secondary)
+            IconTile(symbol: gesture.action.symbol, color: Theme.actionColor(gesture.action), size: 18)
             Text(gesture.action.title)
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(Color.primary)

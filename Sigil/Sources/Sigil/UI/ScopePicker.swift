@@ -94,11 +94,15 @@ struct ScopePicker: View {
         Button {
             showAdd = true
         } label: {
-            Label("Add App", systemImage: "plus")
-                .font(.subheadline)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 4)
-                .background(Capsule().fill(Color.primary.opacity(0.06)))
+            HStack(spacing: 6) {
+                IconTile(symbol: "plus", color: Color(nsColor: .systemBlue), size: 16)
+                Text("Add App")
+                    .font(.subheadline)
+            }
+            .padding(.leading, 6)
+            .padding(.trailing, 10)
+            .padding(.vertical, 4)
+            .background(Capsule().fill(Color.primary.opacity(0.06)))
         }
         .buttonStyle(.plain)
         .foregroundStyle(Color.primary)

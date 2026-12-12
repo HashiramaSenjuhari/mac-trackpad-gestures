@@ -4,20 +4,36 @@ Goal: calm, minimal, native. Content (the user's drawings and their actions) is 
 only thing with visual weight. If a decoration doesn't help someone understand or act,
 remove it. Reference apps: System Settings, Notes, Shortcuts, Freeform, Finder.
 
-## Colour
-- Only system semantic colours: `Color.primary`, `.secondary`, `Theme.tertiary`
-  (tertiaryLabelColor), `Theme.hairline` (separatorColor), `Theme.bg` (windowBackground),
-  `Theme.panel` (primary 4.5%), `Theme.panelRaised` (primary 7.5%).
-- ONE accent: `Color.accentColor` (the user's macOS accent; `Theme.accent(_)` returns it).
-  Use it for: ink, the selected state, the primary button, links, small active icons.
-  Never for body text or titles.
+## Colour — "colour lives in icons and ink, never in text"
+Like System Settings, Shortcuts and Reminders: vivid where it identifies things,
+calm everywhere you read.
+- **Text**: only `Color.primary` / `.secondary` / `Theme.tertiary`. Never tinted.
+- **Gesture colour**: each gesture has a colour from Apple's system palette
+  (`Theme.palette`, `Theme.tint(gesture.hue)`; red, orange, yellow, green, mint, teal,
+  cyan, blue, indigo, purple, pink — they adapt to Light/Dark). Used for: its ink
+  (InkCanvas does this), its glyph tile background `Theme.tint(h).opacity(0.14)`
+  (hover 0.20, selected 0.24), the result checkmark. Users pick it with `HueSwatches`.
+- **Icon tiles** (`IconTile(symbol:color:size:)`, white symbol on a coloured rounded
+  square with the system `.gradient`): sidebar items, Action Library rows, action-picker
+  categories and tiles, the action line on cards/detail (small, 16–18 pt).
+  Category colours: `Theme.categoryColor(category)` / `Theme.actionColor(action)`.
+- **Accent** (`Color.accentColor`): interactive state only — primary button, selected
+  filter chip (filled accent, white text), selection highlight, focus, links.
 - Semantic only when meaning requires it: `.orange` warning, `.red` destructive/error,
-  `.green` only for a tiny "on/granted" status dot.
-- NEVER: hard-coded RGB, `Color.white/black.opacity(...)` for UI fills/text (breaks Light mode —
-  use `Color.primary.opacity(...)`), gradients, coloured glows/shadows, neon, vignettes.
-  (Black is allowed only for the neutral glow/shadow described under Ink & glow.)
-- App supports Light and Dark (Settings ▸ Appearance; default Dark). Everything must
-  read correctly in both.
+  `.green` small on/granted status dot.
+- NEVER: hard-coded RGB, `Color.white/black.opacity(...)` for UI fills/text (breaks Light
+  mode — use `Color.primary.opacity(...)`), neon, vignettes, coloured glows/shadows.
+  (White is fine for symbols on IconTiles; black only for the neutral ink halo.)
+- App supports Light and Dark (Settings ▸ Appearance; default Dark).
+
+## Interaction (make it feel alive, Apple-style)
+- Hover: cards/rows get a slightly stronger fill and the glyph tile tint deepens; glyphs
+  replay their stroke on hover.
+- Press: `.opacity(0.85)` / `.scaleEffect(0.98)` max — subtle.
+- Selection: filter chips and picker tiles animate with `matchedGeometryEffect` or
+  `Theme.spring`; selected = accent.
+- Success: result checkmark uses `.symbolEffect(.bounce)` once (already in ResultBadge).
+- Toggling a gesture on/off dims its tile (opacity 0.45) with a smooth transition.
 
 ## Type
 - SF Pro (system font) only. No `.rounded` design, no letter-spacing tricks, no ALL CAPS.

@@ -69,10 +69,12 @@ struct SettingsView: View {
 
     private var drawingSection: some View {
         Section {
-            Picker("Trigger key", selection: $triggerRaw) {
+            Picker(selection: $triggerRaw) {
                 ForEach(TriggerKey.allCases) { k in
                     Text(k.label).tag(k.rawValue)
                 }
+            } label: {
+                tileLabel("Trigger key", "keyboard", .systemGray)
             }
             .help("Hold this key while drawing on the trackpad")
             if triggerKey == .fn {
@@ -80,11 +82,11 @@ struct SettingsView: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
-            Toggle("Show ink overlay", isOn: $showOverlay)
-            Toggle("Keep pointer still while drawing", isOn: $freezePointer)
+            Toggle(isOn: $showOverlay) { tileLabel("Show ink overlay", "scribble", .systemBlue) }
+            Toggle(isOn: $freezePointer) { tileLabel("Keep pointer still while drawing", "cursorarrow", .systemIndigo) }
             VStack(alignment: .leading, spacing: 4) {
                 Slider(value: $sensitivity, in: 0...1) {
-                    Text("Matching")
+                    tileLabel("Matching", "slider.horizontal.3", .systemOrange)
                 } minimumValueLabel: {
                     Text("Strict").font(.caption)
                 } maximumValueLabel: {
@@ -94,7 +96,7 @@ struct SettingsView: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
-            Toggle("Practice mode", isOn: $practice)
+            Toggle(isOn: $practice) { tileLabel("Practice mode", "graduationcap", .systemGreen) }
             Text("Practice mode recognises gestures and shows the result, but doesn’t run their actions.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
@@ -105,19 +107,21 @@ struct SettingsView: View {
 
     private var behaviourSection: some View {
         Section {
-            Toggle("Open at login", isOn: loginBinding)
+            Toggle(isOn: loginBinding) { tileLabel("Open at login", "power", .systemGray) }
             if let e = loginError {
                 Text(e).font(.footnote).foregroundStyle(.red)
             }
-            Picker("Appearance", selection: $appearanceRaw) {
+            Picker(selection: $appearanceRaw) {
                 ForEach(AppAppearance.allCases) { a in
                     Text(a.title).tag(a.rawValue)
                 }
+            } label: {
+                tileLabel("Appearance", "circle.lefthalf.filled", .systemGray)
             }
             .onChange(of: appearanceRaw) { _, newValue in
                 AppAppearance.apply(AppAppearance(rawValue: newValue) ?? .dark)
             }
-            Toggle("Show in Dock", isOn: $showInDock)
+            Toggle(isOn: $showInDock) { tileLabel("Show in Dock", "dock.rectangle", .systemBlue) }
                 .onChange(of: showInDock) { _, newValue in
                     NSApp.setActivationPolicy(newValue ? .regular : .accessory)
                     NSApp.activate(ignoringOtherApps: true)
@@ -130,14 +134,14 @@ struct SettingsView: View {
     private var permissionsSection: some View {
         Section {
             HStack {
-                Label("Trackpad", systemImage: "rectangle.and.hand.point.up.left")
+                tileLabel("Trackpad", "rectangle.and.hand.point.up.left", .systemTeal)
                 Spacer()
                 StatusPill(ok: engine.trackpadAvailable,
                            okText: "Available",
                            badText: "Not found")
             }
             HStack {
-                Label("Accessibility", systemImage: "hand.raised")
+                tileLabel("Accessibility", "accessibility", .systemBlue)
                 Spacer()
                 if accessibility {
                     StatusPill(ok: true, okText: "Granted", badText: "")
@@ -182,6 +186,14 @@ struct SettingsView: View {
             }
         } header: {
             Text("About")
+        }
+    }
+
+    private func tileLabel(_ title: String, _ symbol: String, _ color: NSColor) -> some View {
+        Label {
+            Text(title)
+        } icon: {
+            IconTile(symbol: symbol, color: Color(nsColor: color), size: 20)
         }
     }
 

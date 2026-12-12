@@ -80,7 +80,7 @@ struct InkCanvas: View {
             }
         }
 
-        let base = Theme.accent(hue)
+        let base = Theme.tint(hue)   // the gesture's own colour (Apple system palette)
         let style = StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round)
 
         // Fingers: a quiet ring where each finger rests (like a touch indicator).
@@ -244,7 +244,7 @@ struct ResultBadge: View {
     private var content: some View {
         switch result {
         case .matched(_, let name, let confidence, let practice):
-            Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.accent(hue))
+            Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.tint(hue)).symbolEffect(.bounce, value: name)
             Text(name)
             Text("\(Int((confidence * 100).rounded()))%")
                 .foregroundStyle(Color.secondary)
