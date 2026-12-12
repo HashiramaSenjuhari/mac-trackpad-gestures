@@ -77,7 +77,7 @@ struct ScopePicker: View {
             if scope.isEmpty {
                 HStack(spacing: 6) {
                     Image(systemName: "exclamationmark.triangle.fill")
-                    Text("Pick at least one app, or this gesture will never fire.")
+                    Text("Add an app — until you do, this gesture still works everywhere.")
                 }
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(Color(red: 1.0, green: 0.74, blue: 0.30))
@@ -110,7 +110,17 @@ struct ScopePicker: View {
     }
 
     private func remove(_ bid: String) {
-        withAnimation(Theme.spring) { scope.removeAll { $0 == bid } }
+        withAnimation(Theme.spring) {
+            if scope == [bid] {
+                // An empty list means "everywhere" in the model, so removing the last app
+                // must say so honestly: switch to Everywhere (and remember the app).
+                stash = scope
+                scope = []
+                mode = .everywhere
+            } else {
+                scope.removeAll { $0 == bid }
+            }
+        }
     }
 }
 

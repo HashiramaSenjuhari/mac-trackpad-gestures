@@ -89,7 +89,7 @@ struct TemplatesView: View {
                 header
                 LazyVGrid(columns: columns, spacing: 16) {
                     ForEach(StarterTemplates.all) { t in
-                        TemplateCard(template: t,
+                        TemplateGalleryCard(template: t,
                                      added: sigilTemplateIsAdded(t, in: store.gestures)) {
                             withAnimation(Theme.spring) { store.add(t.makeGesture()) }
                         }
@@ -129,7 +129,7 @@ struct TemplatesView: View {
     }
 }
 
-private struct TemplateCard: View {
+private struct TemplateGalleryCard: View {
     let template: StarterTemplate
     let added: Bool
     let onAdd: () -> Void

@@ -80,6 +80,10 @@ struct ContentView: View {
                 .help("Draw a new gesture (⌘N)")
             }
         }
+        .onChange(of: store.saveError) { _, newValue in
+            // A successful save clears the error; let the same failure alert again later.
+            if newValue == nil { dismissedSaveError = nil }
+        }
         .sheet(isPresented: $showRecorder, onDismiss: { presetAction = nil }) {
             RecorderSheet(existingID: nil,
                           demo: DemoMode.screen == "recorder",
