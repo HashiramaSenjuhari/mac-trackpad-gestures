@@ -99,10 +99,18 @@ struct Sample: Codable {
 }
 let dir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".config/gestured")
 let file = dir.appendingPathComponent("templates.json")
-var samples: [Sample] = (try? JSONDecoder().decode([Sample].self, from: Data(contentsOf: file))) ?? []
-func save() {
-    try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-    try? JSONEncoder().encode(samples).write(to: file)
+var samples: [Sample] = {
+    guard FileManager.default.fileExists(atPath: file.path) else { return [] }
+    do { return try JSONDecoder().decode([Sample].self, from: Data(contentsOf: file)) }
+    catch {
+        // Don't start empty: the next save would overwrite the user's training data.
+        print("cannot read \(file.path): \(error)\nfix or move that file, then retry")
+        exit(1)
+    }
+}()
+func save() throws {
+    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+    try JSONEncoder().encode(samples).write(to: file, options: .atomic)   // no half-written file on Ctrl-C
 }
 
 func run(_ cmd: [String]) {
@@ -116,7 +124,11 @@ func handle(_ raw: [P]) {
     guard let g = normalize(raw) else { return }
     if let name = trainName {
         samples.append(Sample(name: name, pts: g.map { [$0.x, $0.y, Double($0.id)] }))
-        save()
+        do { try save() } catch {
+            samples.removeLast()
+            print("could not save sample: \(error)")
+            return
+        }
         print("saved sample \(samples.filter { $0.name == name }.count) for '\(name)'")
         return
     }

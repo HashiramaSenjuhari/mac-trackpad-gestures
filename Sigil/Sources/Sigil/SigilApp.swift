@@ -1,0 +1,117 @@
+import SwiftUI
+import AppKit
+import SigilCore
+
+@main
+struct SigilApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @StateObject private var store = GestureStore.shared
+    @StateObject private var engine = DrawingEngine.shared
+
+    var body: some Scene {
+        Window("Sigil", id: "main") {
+            ContentView()
+                .environmentObject(store)
+                .environmentObject(engine)
+                .frame(minWidth: 860, minHeight: 560)
+                .preferredColorScheme(.dark)
+        }
+        .defaultSize(width: 1000, height: 660)
+
+        Settings {
+            SettingsView()
+                .environmentObject(store)
+                .environmentObject(engine)
+        }
+
+        MenuBarExtra("Sigil", systemImage: "scribble.variable") {
+            MenuBarContent()
+                .environmentObject(store)
+                .environmentObject(engine)
+        }
+    }
+}
+
+// MARK: - Menu bar
+
+struct MenuBarContent: View {
+    @EnvironmentObject var engine: DrawingEngine
+    @Environment(\.openWindow) private var openWindow
+    @AppStorage("enabled") private var enabled: Bool = true
+    @AppStorage("practice") private var practice: Bool = false
+
+    var body: some View {
+        Toggle("Gestures On", isOn: $enabled)
+        Toggle("Practice Mode", isOn: $practice)
+
+        if !engine.history.isEmpty {
+            Divider()
+            Text("Recent")
+            ForEach(engine.history) { item in
+                Text(historyTitle(item))
+            }
+        }
+
+        Divider()
+        Button("Open Sigil…") {
+            NSApp.activate(ignoringOtherApps: true)
+            openWindow(id: "main")
+        }
+        SettingsLink {
+            Text("Settings…")
+        }
+        .keyboardShortcut(",", modifiers: .command)
+        Divider()
+        Button("Quit Sigil") { NSApp.terminate(nil) }
+            .keyboardShortcut("q", modifiers: .command)
+    }
+
+    private func historyTitle(_ item: HistoryItem) -> String {
+        item.practice ? "✓ \(item.name) (practice)" : "✓ \(item.name)"
+    }
+}
+
+// MARK: - App delegate
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.appearance = NSAppearance(named: .darkAqua)
+        NSApp.setActivationPolicy(Prefs.showInDock ? .regular : .accessory)
+        DrawingEngine.shared.start()
+        runDemoHooks()
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        false
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        DrawingEngine.shared.restorePointer()
+        GestureStore.shared.flush()
+    }
+
+    // MARK: Demo (CI screenshots)
+
+    private func runDemoHooks() {
+        guard let screen = DemoMode.screen else { return }
+        switch screen {
+        case "settings":
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+                NSApp.activate(ignoringOtherApps: true)
+                NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
+            }
+        case "overlay":
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+                let first = GestureStore.shared.gestures.first
+                let result = DrawResult.matched(id: first?.id ?? UUID(),
+                                                name: first?.name ?? "T",
+                                                confidence: 0.93,
+                                                practice: true)
+                DrawingEngine.shared.debugShow(ink: DemoData.sampleInk("T"), result: result, overlay: true)
+            }
+        default:
+            // "main", "recorder" and "picker" are driven by ContentView.
+            break
+        }
+    }
+}

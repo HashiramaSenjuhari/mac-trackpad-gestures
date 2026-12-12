@@ -1,0 +1,205 @@
+import SwiftUI
+import AppKit
+import ServiceManagement
+import SigilCore
+
+struct SettingsView: View {
+    @EnvironmentObject var store: GestureStore
+    @EnvironmentObject var engine: DrawingEngine
+
+    @AppStorage("trigger") private var triggerRaw: String = TriggerKey.option.rawValue
+    @AppStorage("showOverlay") private var showOverlay: Bool = true
+    @AppStorage("freezePointer") private var freezePointer: Bool = true
+    @AppStorage("sensitivity") private var sensitivity: Double = 0.5
+    @AppStorage("practice") private var practice: Bool = false
+    @AppStorage("showInDock") private var showInDock: Bool = true
+
+    @State private var launchAtLogin: Bool = SMAppService.mainApp.status == .enabled
+    @State private var loginError: String? = nil
+    @State private var accessibility: Bool = Permissions.accessibility
+    private let timer = Timer.publish(every: 1.5, on: .main, in: .common).autoconnect()
+
+    private var triggerKey: TriggerKey { Theme.trigger(triggerRaw) }
+
+    private var loginBinding: Binding<Bool> {
+        Binding<Bool>(
+            get: { launchAtLogin },
+            set: { newValue in
+                do {
+                    if newValue {
+                        try SMAppService.mainApp.register()
+                    } else {
+                        try SMAppService.mainApp.unregister()
+                    }
+                    launchAtLogin = newValue
+                    loginError = nil
+                } catch {
+                    launchAtLogin = (SMAppService.mainApp.status == .enabled)
+                    loginError = error.localizedDescription
+                }
+            }
+        )
+    }
+
+    private var version: String {
+        let info = Bundle.main.infoDictionary
+        let v = info?["CFBundleShortVersionString"] as? String ?? "dev"
+        let b = info?["CFBundleVersion"] as? String ?? "0"
+        return "\(v) (\(b))"
+    }
+
+    var body: some View {
+        Form {
+            drawingSection
+            behaviourSection
+            permissionsSection
+            privacySection
+            aboutSection
+        }
+        .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
+        .background(Theme.bg)
+        .frame(width: 540, height: 680)
+        .preferredColorScheme(.dark)
+        .onReceive(timer) { _ in
+            accessibility = Permissions.accessibility
+            launchAtLogin = (SMAppService.mainApp.status == .enabled)
+        }
+    }
+
+    // MARK: Sections
+
+    private var drawingSection: some View {
+        Section {
+            Picker("Trigger key", selection: $triggerRaw) {
+                ForEach(TriggerKey.allCases) { k in
+                    Text(k.label).tag(k.rawValue)
+                }
+            }
+            .help("Hold this key while drawing on the trackpad")
+            if triggerKey == .fn {
+                Text("Set System Settings ▸ Keyboard ▸ “Press 🌐 key to” ▸ Do Nothing, or macOS will react to the Fn key.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            Toggle("Show ink overlay", isOn: $showOverlay)
+            Toggle("Keep pointer still while drawing", isOn: $freezePointer)
+            VStack(alignment: .leading, spacing: 4) {
+                Slider(value: $sensitivity, in: 0...1) {
+                    Text("Matching")
+                } minimumValueLabel: {
+                    Text("Strict").font(.caption)
+                } maximumValueLabel: {
+                    Text("Relaxed").font(.caption)
+                }
+                Text("Strict needs a very close match. Relaxed accepts rougher drawings but may confuse similar shapes.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            Toggle("Practice mode", isOn: $practice)
+            Text("Practice mode recognises gestures and shows the result, but doesn’t run their actions.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        } header: {
+            Text("Drawing")
+        }
+    }
+
+    private var behaviourSection: some View {
+        Section {
+            Toggle("Open at login", isOn: loginBinding)
+            if let e = loginError {
+                Text(e).font(.footnote).foregroundStyle(.red)
+            }
+            Toggle("Show in Dock", isOn: $showInDock)
+                .onChange(of: showInDock) { _, newValue in
+                    NSApp.setActivationPolicy(newValue ? .regular : .accessory)
+                    NSApp.activate(ignoringOtherApps: true)
+                }
+        } header: {
+            Text("General")
+        }
+    }
+
+    private var permissionsSection: some View {
+        Section {
+            HStack {
+                Label("Trackpad", systemImage: "rectangle.and.hand.point.up.left")
+                Spacer()
+                StatusPill(ok: engine.trackpadAvailable,
+                           okText: "Available",
+                           badText: "Not found")
+            }
+            HStack {
+                Label("Accessibility", systemImage: "hand.raised")
+                Spacer()
+                if accessibility {
+                    StatusPill(ok: true, okText: "Granted", badText: "")
+                } else {
+                    StatusPill(ok: false, okText: "", badText: "Not granted")
+                    Button("Grant Access…") { Permissions.requestAccessibility() }
+                }
+            }
+            Text("Accessibility is only needed for actions that press keyboard shortcuts.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        } header: {
+            Text("Permissions")
+        }
+    }
+
+    private var privacySection: some View {
+        Section {
+            Text("Everything stays on this Mac. Sigil makes no network connections, never runs shell commands, and records the trackpad only while you hold the trigger key.")
+                .font(.callout)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Gesture data")
+                Text(store.file.path)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .textSelection(.enabled)
+                    .lineLimit(2)
+                    .truncationMode(.middle)
+            }
+            Button("Show in Finder") { showDataInFinder() }
+        } header: {
+            Text("Privacy & Security")
+        }
+    }
+
+    private var aboutSection: some View {
+        Section {
+            HStack {
+                Text("Version")
+                Spacer()
+                Text(version).foregroundStyle(.secondary)
+            }
+        } header: {
+            Text("About")
+        }
+    }
+
+    private func showDataInFinder() {
+        if FileManager.default.fileExists(atPath: store.file.path) {
+            NSWorkspace.shared.activateFileViewerSelecting([store.file])
+        } else {
+            NSWorkspace.shared.open(store.folder)
+        }
+    }
+}
+
+struct StatusPill: View {
+    let ok: Bool
+    let okText: String
+    let badText: String
+
+    var body: some View {
+        let color: Color = ok ? Color(red: 0.35, green: 0.85, blue: 0.55) : Color(red: 1.0, green: 0.45, blue: 0.40)
+        HStack(spacing: 5) {
+            Circle().fill(color).frame(width: 7, height: 7)
+            Text(ok ? okText : badText)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(color)
+        }
+    }
+}

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!--
+	Intentionally empty. Sigil runs with the hardened runtime and requests no
+	exceptions: no JIT, no unsigned executable memory, no library-validation
+	opt-out (MultitouchSupport.framework is a system framework, so it validates),
+	no network, no sandbox. See SECURITY.md.
+	-->
+</dict>
+</plist>
