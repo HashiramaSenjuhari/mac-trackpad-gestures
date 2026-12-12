@@ -95,11 +95,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func runDemoHooks() {
         guard let screen = DemoMode.screen else { return }
         switch screen {
-        case "settings":
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
-                NSApp.activate(ignoringOtherApps: true)
-                NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
-            }
         case "overlay":
             DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
                 let first = GestureStore.shared.gestures.first
@@ -110,8 +105,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 DrawingEngine.shared.debugShow(ink: DemoData.sampleInk("T"), result: result, overlay: true)
             }
         default:
-            // "main", "recorder" and "picker" are driven by ContentView.
+            // "main", "library", "templates", "onboarding", "actions", "recorder", "picker"
+            // and "settings" are driven by ContentView (settings via @Environment(\.openSettings)).
             break
+        }
+    }
+}
+
+// MARK: - Demo data (CI screenshots only; never touches the real store)
+
+enum DemoSeed {
+    /// Fills the (temporary) demo store so the Library grid looks full and the
+    /// per-app filter chips show up.
+    static func apply(_ store: GestureStore) {
+        // Freshen usage times of the built-in demo gestures.
+        for (i, g) in store.gestures.enumerated() {
+            var n = g
+            n.lastUsed = Date().addingTimeInterval(-Double(i + 1) * 3_000 - 600)
+            if n.name == "B", n.scope.isEmpty { n.scope = ["com.apple.Safari"] }
+            store.update(n)
+        }
+        let have = Set(store.gestures.map { $0.name })
+        for (i, t) in StarterTemplates.all.enumerated() where !have.contains(t.name) {
+            var g = t.makeGesture()
+            g.useCount = 3 + i * 5
+            g.lastUsed = Date().addingTimeInterval(-Double(i + 1) * 5_400)
+            switch t.id {
+            case "z": g.scope = ["com.apple.Safari", "com.apple.finder"]
+            case "l": g.scope = ["com.apple.finder"]
+            case "s": g.scope = ["com.apple.Safari"]
+            case "triangle": g.enabled = false
+            default: break
+            }
+            store.add(g)
         }
     }
 }

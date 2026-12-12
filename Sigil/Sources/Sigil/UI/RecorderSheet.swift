@@ -24,6 +24,12 @@ final class RecorderModel: ObservableObject {
         flashTick += 1
     }
 
+    func undoLast() {
+        guard !samples.isEmpty else { return }
+        withAnimation(Theme.spring) { _ = samples.removeLast() }
+        hint = nil
+    }
+
     func remove(at index: Int) {
         guard samples.indices.contains(index) else { return }
         withAnimation(Theme.spring) { _ = samples.remove(at: index) }
@@ -35,6 +41,7 @@ final class RecorderModel: ObservableObject {
 struct RecorderSheet: View {
     let existingID: UUID?
     var demo: Bool = false
+    var presetAction: GestureAction? = nil
     var onCreated: (UUID) -> Void
 
     @EnvironmentObject var store: GestureStore
@@ -47,6 +54,7 @@ struct RecorderSheet: View {
     @State private var name: String = ""
     @State private var hue: Double = Theme.defaultHue
     @State private var action: GestureAction = GestureAction.none
+    @State private var scope: [String] = []
 
     private let requiredSamples = 3
 
@@ -93,6 +101,7 @@ struct RecorderSheet: View {
         model.limit = max(0, 8 - (existing?.samples.count ?? 0))
         if existingID == nil {
             hue = Theme.hues[store.gestures.count % Theme.hues.count]
+            if let p = presetAction { action = p }
         }
         startRecording()
         if demo {
@@ -116,11 +125,27 @@ struct RecorderSheet: View {
             RecorderCanvas(hue: displayHue,
                            triggerSymbol: Theme.trigger(triggerRaw).symbol,
                            flashTick: model.flashTick)
+                .overlay(alignment: .topLeading) {
+                    StrokeBadge(live: engine.live, hue: displayHue)
+                        .padding(12)
+                }
                 .frame(maxWidth: 580)
 
-            SampleTray(model: model,
-                       hue: displayHue,
-                       placeholders: placeholderCount)
+            HStack(alignment: .center, spacing: 10) {
+                SampleTray(model: model,
+                           hue: displayHue,
+                           placeholders: placeholderCount)
+                Button {
+                    model.undoLast()
+                } label: {
+                    Label("Undo", systemImage: "arrow.uturn.backward")
+                }
+                .buttonStyle(SigilButtonStyle())
+                .keyboardShortcut("z", modifiers: .command)
+                .disabled(model.samples.isEmpty)
+                .help("Undo last sample (⌘Z)")
+                .accessibilityLabel("Undo last sample")
+            }
 
             infoRow
 
@@ -199,31 +224,27 @@ struct RecorderSheet: View {
     private var detailsStep: some View {
         VStack(alignment: .leading, spacing: 16) {
             header(title: "Name & Action",
-                   subtitle: "Step 2 of 2 · Name it, pick a color, then choose what it does.")
+                   subtitle: "Step 2 of 2 · Name it, choose where it works, then pick what it does.")
 
-            HStack(spacing: 14) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.accentSoft(hue))
-                    GlyphView(drawing: model.samples.last ?? [], hue: hue, lineWidth: 3, glow: 0.6)
-                        .padding(5)
+            HStack(alignment: .top, spacing: 16) {
+                VStack(alignment: .leading, spacing: 14) {
+                    nameCard
+                    whereCard
+                    Spacer(minLength: 0)
                 }
-                .frame(width: 64, height: 64)
+                .frame(width: 320)
 
-                VStack(alignment: .leading, spacing: 10) {
-                    TextField("Gesture name", text: $name)
-                        .textFieldStyle(.plain)
-                        .font(Theme.rounded(22))
-                        .onChange(of: name) { _, v in
-                            if v.count > 40 { name = String(v.prefix(40)) }
-                        }
-                    HueSwatches(hue: $hue)
-                }
+                ActionPicker(action: $action, hue: hue)
+                    .frame(height: 380)
             }
-            .padding(14)
-            .sigilCard(radius: 16)
 
-            ActionPicker(action: $action, hue: hue)
-                .frame(height: 340)
+            ActionSentence(gesture: previewGesture, trigger: Theme.trigger(triggerRaw))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.accentSoft(hue).opacity(0.7)))
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(Theme.accent(hue).opacity(0.28), lineWidth: 1))
 
             HStack {
                 Button("Cancel") { dismiss() }
@@ -243,13 +264,56 @@ struct RecorderSheet: View {
             }
         }
         .padding(24)
-        .frame(width: 880)
+        .frame(width: 960)
+    }
+
+    private var previewGesture: Gesture {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let shown = trimmed.isEmpty ? "Gesture \(store.gestures.count + 1)" : String(trimmed.prefix(40))
+        return Gesture(name: shown, action: action, samples: model.samples, hue: hue, scope: scope)
+    }
+
+    private var nameCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.accentSoft(hue))
+                    GlyphView(drawing: model.samples.last ?? [], hue: hue, lineWidth: 3, glow: 0.6)
+                        .padding(5)
+                }
+                .frame(width: 56, height: 56)
+
+                TextField("Gesture name", text: $name)
+                    .textFieldStyle(.plain)
+                    .font(Theme.rounded(22))
+                    .onChange(of: name) { _, v in
+                        if v.count > 40 { name = String(v.prefix(40)) }
+                    }
+                    .accessibilityLabel("Gesture name")
+            }
+            HueSwatches(hue: $hue)
+                .scaleEffect(0.8, anchor: .leading)
+                .frame(height: 28, alignment: .leading)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .sigilCard(radius: 16)
+    }
+
+    private var whereCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            SectionHeader(title: "Where", symbol: "app.dashed")
+            ScopePicker(scope: $scope)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .sigilCard(radius: 16)
     }
 
     private func create() {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let finalName = trimmed.isEmpty ? "Gesture \(store.gestures.count + 1)" : String(trimmed.prefix(40))
-        let g = Gesture(name: finalName, action: action, samples: model.samples, hue: hue)
+        let g = Gesture(name: finalName, action: action, samples: model.samples, hue: hue, scope: scope)
         store.add(g)
         onCreated(g.id)
         dismiss()
@@ -371,5 +435,37 @@ struct SampleTray: View {
         }
         .frame(height: 88)
         .animation(Theme.spring, value: model.samples.count)
+    }
+}
+
+// MARK: - Stroke badge
+
+/// Shows "Stroke N" only while the user is mid-way through a multi-stroke shape.
+/// Observes the high-frequency ink so the rest of the sheet does not re-render.
+struct StrokeBadge: View {
+    @ObservedObject var live: LiveInk
+    let hue: Double
+
+    var body: some View {
+        let count: Int = (live.ink.last?.stroke ?? 0) + 1
+        Group {
+            if live.ink.count > 1 && count >= 2 {
+                HStack(spacing: 8) {
+                    Text("Stroke \(count)")
+                        .font(.system(size: 12, weight: .bold, design: .rounded))
+                        .foregroundStyle(Theme.accent(hue))
+                    Text("Lift your finger between strokes · keep the key held")
+                        .font(.system(size: 11))
+                        .foregroundStyle(Theme.secondary)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(Capsule().fill(Color.black.opacity(0.55)))
+                .overlay(Capsule().strokeBorder(Theme.hairline, lineWidth: 1))
+                .transition(.opacity)
+            }
+        }
+        .animation(.easeOut(duration: 0.15), value: count)
+        .allowsHitTesting(false)
     }
 }

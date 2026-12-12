@@ -11,12 +11,27 @@ enum DemoMode {
     }
 }
 
+// MARK: - Navigation model
+
+enum SidebarItem: Hashable {
+    case library(LibraryFilter)
+    case templates
+    case actions
+}
+
+// MARK: - Root
+
 struct ContentView: View {
     @EnvironmentObject var store: GestureStore
     @EnvironmentObject var engine: DrawingEngine
+    @Environment(\.openSettings) private var openSettings
+    @AppStorage("onboarded") private var onboarded: Bool = false
 
-    @State private var selection: UUID? = nil
+    @State private var nav: SidebarItem = .library(.all)
+    @State private var path: [UUID] = []
     @State private var showRecorder: Bool = false
+    @State private var presetAction: GestureAction? = nil
+    @State private var showOnboarding: Bool = false
     @State private var pendingDelete: UUID? = nil
     @State private var dismissedSaveError: String? = nil
 
@@ -26,19 +41,36 @@ struct ContentView: View {
         return nil
     }
 
+    private var sidebarSelection: Binding<SidebarItem?> {
+        Binding(get: { nav },
+                set: { newValue in
+                    if let n = newValue {
+                        nav = n
+                        path = []
+                    }
+                })
+    }
+
+    private var filterBinding: Binding<LibraryFilter> {
+        Binding(get: {
+                    if case .library(let f) = nav { return f }
+                    return .all
+                },
+                set: { nav = .library($0) })
+    }
+
     var body: some View {
         NavigationSplitView {
-            SidebarView(selection: $selection,
-                        onDelete: { id in pendingDelete = id },
-                        onNew: { showRecorder = true })
-                .navigationSplitViewColumnWidth(min: 250, ideal: 290, max: 360)
+            SidebarView(selection: sidebarSelection)
+                .navigationSplitViewColumnWidth(min: 220, ideal: 250, max: 320)
         } detail: {
-            detailContent
+            detailColumn
         }
         .background(Theme.bg)
         .toolbarBackground(.hidden, for: .windowToolbar)
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
+            ToolbarItemGroup(placement: .primaryAction) {
+                PowerPill()
                 Button {
                     showRecorder = true
                 } label: {
@@ -48,12 +80,21 @@ struct ContentView: View {
                 .help("Draw a new gesture (⌘N)")
             }
         }
-        .sheet(isPresented: $showRecorder) {
+        .sheet(isPresented: $showRecorder, onDismiss: { presetAction = nil }) {
             RecorderSheet(existingID: nil,
                           demo: DemoMode.screen == "recorder",
-                          onCreated: { id in selection = id })
+                          presetAction: presetAction,
+                          onCreated: { id in showCreated(id) })
                 .environmentObject(store)
                 .environmentObject(engine)
+        }
+        .sheet(isPresented: $showOnboarding, onDismiss: { onboarded = true }) {
+            OnboardingView(onFinish: {
+                onboarded = true
+                showOnboarding = false
+            })
+            .environmentObject(store)
+            .environmentObject(engine)
         }
         .confirmationDialog("Delete this gesture?",
                             isPresented: Binding(get: { pendingDelete != nil },
@@ -80,49 +121,139 @@ struct ContentView: View {
         .onAppear { onFirstAppear() }
     }
 
+    // MARK: Detail
+
     @ViewBuilder
-    private var detailContent: some View {
-        if let id = selection, store.gesture(id) != nil {
-            GestureDetailView(id: id,
-                              autoOpenPicker: DemoMode.screen == "picker",
-                              onDelete: { pendingDelete = id })
-                .id(id)
-        } else if store.gestures.isEmpty {
-            EmptyStateView(onNew: { showRecorder = true })
-        } else {
-            VStack(spacing: 10) {
-                Image(systemName: "scribble.variable")
-                    .font(.system(size: 34, weight: .light))
-                    .foregroundStyle(Theme.tertiary)
-                Text("Select a gesture")
-                    .font(Theme.rounded(17, .semibold))
-                    .foregroundStyle(Theme.secondary)
+    private var detailColumn: some View {
+        switch nav {
+        case .templates:
+            TemplatesView()
+        case .actions:
+            ActionLibraryView(onCreate: { entry in
+                presetAction = ContentView.draftAction(for: entry)
+                showRecorder = true
+            }, onOpenGesture: { id in
+                nav = .library(.all)
+                path = [id]
+            })
+        case .library:
+            NavigationStack(path: $path) {
+                LibraryView(filter: filterBinding,
+                            onOpen: { id in path = [id] },
+                            onNew: { showRecorder = true },
+                            onTemplates: { nav = .templates; path = [] },
+                            onDelete: { id in pendingDelete = id })
+                    .navigationDestination(for: UUID.self) { id in
+                        destination(id)
+                    }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
+    @ViewBuilder
+    private func destination(_ id: UUID) -> some View {
+        if store.gesture(id) != nil {
+            GestureDetailView(id: id,
+                              autoOpenPicker: DemoMode.screen == "picker",
+                              onDelete: { performDelete(id) })   // detail view already confirmed
+                .id(id)
+        } else {
+            Color.clear
+        }
+    }
+
+    // MARK: Actions
+
+    /// The action a new gesture starts with when created from the Action Library.
+    /// Entries that need a detail start as an incomplete draft the recorder asks to finish.
+    static func draftAction(for entry: CatalogEntry) -> GestureAction {
+        switch entry.kind {
+        case .fixed(let a): return a
+        case .chooseAppToOpen: return .openApp(path: "", name: "")
+        case .chooseAppToQuit: return .quitApp(bundleID: "", name: "")
+        case .enterURL: return .openURL("")
+        case .chooseFile: return .openFile(path: "")
+        case .chooseShortcut: return .shortcut(name: "")
+        case .recordKeys: return .keystroke(keyCode: 0, modifiers: 0, display: "")
+        }
+    }
+
+    private func showCreated(_ id: UUID) {
+        if case .library = nav {} else { nav = .library(.all) }
+        path = [id]
+    }
+
     private func performDelete(_ id: UUID) {
-        let ids = store.gestures.map { $0.id }
-        let idx = ids.firstIndex(of: id) ?? 0
         withAnimation(Theme.spring) {
+            path = []
             store.delete(id)
-            let remaining = store.gestures
-            if remaining.isEmpty {
-                selection = nil
-            } else {
-                selection = remaining[min(idx, remaining.count - 1)].id
-            }
         }
     }
 
     private func onFirstAppear() {
-        if selection == nil || (selection != nil && store.gesture(selection!) == nil) {
-            selection = store.gestures.first?.id
+        guard let screen = DemoMode.screen else {
+            if store.gestures.isEmpty && !onboarded { showOnboarding = true }
+            return
         }
-        if DemoMode.screen == "recorder" {
+        DemoSeed.apply(store)
+        switch screen {
+        case "recorder":
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { showRecorder = true }
+        case "picker":
+            if let first = store.gestures.first { path = [first.id] }
+        case "templates":
+            nav = .templates
+        case "actions":
+            nav = .actions
+        case "onboarding":
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { showOnboarding = true }
+        case "settings":
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+                NSApp.activate(ignoringOtherApps: true)
+                openSettings()
+            }
+        default:
+            break
         }
+    }
+}
+
+// MARK: - Power pill
+
+struct PowerPill: View {
+    @AppStorage("enabled") private var enabled: Bool = true
+    @State private var hovering = false
+
+    private var tint: Color {
+        enabled ? Color(red: 0.35, green: 0.85, blue: 0.55) : Color.white.opacity(0.45)
+    }
+
+    var body: some View {
+        Button {
+            withAnimation(Theme.spring) { enabled.toggle() }
+        } label: {
+            HStack(spacing: 7) {
+                Circle()
+                    .fill(tint)
+                    .frame(width: 8, height: 8)
+                    .shadow(color: tint.opacity(enabled ? 0.9 : 0), radius: 4)
+                Text(enabled ? "Active" : "Paused")
+                    .font(.system(size: 12, weight: .semibold, design: .rounded))
+                    .foregroundStyle(Color.white.opacity(0.9))
+                    .frame(minWidth: 42, alignment: .leading)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 5)
+            .background(Capsule().fill(enabled ? tint.opacity(hovering ? 0.26 : 0.16)
+                                               : Color.white.opacity(hovering ? 0.14 : 0.08)))
+            .overlay(Capsule().strokeBorder(enabled ? tint.opacity(0.4) : Theme.hairline, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .help(enabled ? "Gestures are on — click to pause" : "Gestures are paused — click to resume")
+        .accessibilityLabel("Gestures")
+        .accessibilityValue(enabled ? "Active" : "Paused")
+        .accessibilityAddTraits(.isButton)
     }
 }
 
@@ -130,99 +261,73 @@ struct ContentView: View {
 
 struct SidebarView: View {
     @EnvironmentObject var store: GestureStore
-    @Binding var selection: UUID?
-    var onDelete: (UUID) -> Void
-    var onNew: () -> Void
+    @Binding var selection: SidebarItem?
 
     var body: some View {
         List(selection: $selection) {
-            Section {
-                ForEach(store.gestures) { g in
-                    GestureRow(gesture: g)
-                        .tag(g.id)
-                        .contextMenu { rowMenu(g) }
+            Section("Library") {
+                row("All Gestures", symbol: "square.grid.2x2", count: store.gestures.count)
+                    .tag(SidebarItem.library(.all))
+                row("Everywhere", symbol: "globe", count: store.gestures.filter { $0.isGlobal }.count)
+                    .tag(SidebarItem.library(.everywhere))
+                ForEach(scopedBundleIDs(store.gestures), id: \.self) { b in
+                    appRow(b)
+                        .tag(SidebarItem.library(.app(b)))
                 }
-                .onMove { from, to in store.move(from: from, to: to) }
-            } header: {
-                Text("Gestures")
+            }
+            Section("Discover") {
+                row("Templates", symbol: "wand.and.stars", count: nil)
+                    .tag(SidebarItem.templates)
+                row("Action Library", symbol: "square.stack.3d.up", count: nil)
+                    .tag(SidebarItem.actions)
             }
         }
         .listStyle(.sidebar)
         .scrollContentBackground(.hidden)
         .background(Theme.sidebar)
-        .onDeleteCommand {
-            if let s = selection { onDelete(s) }
-        }
-        .overlay {
-            if store.gestures.isEmpty {
-                VStack(spacing: 8) {
-                    Text("No gestures yet")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(Theme.secondary)
-                    Button("New Gesture", action: onNew)
-                        .buttonStyle(SigilButtonStyle())
-                }
-            }
-        }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             StatusCard()
         }
     }
 
-    @ViewBuilder
-    private func rowMenu(_ g: Gesture) -> some View {
-        Button(g.enabled ? "Disable" : "Enable") {
-            var n = g
-            n.enabled.toggle()
-            store.update(n)
+    private func row(_ title: String, symbol: String, count: Int?) -> some View {
+        HStack(spacing: 9) {
+            Image(systemName: symbol)
+                .font(.system(size: 13, weight: .medium))
+                .frame(width: 18)
+            Text(title).font(.system(size: 13))
+            Spacer(minLength: 4)
+            countText(count)
         }
-        Divider()
-        Button("Delete…", role: .destructive) { onDelete(g.id) }
+        .accessibilityElement(children: .combine)
     }
-}
 
-struct GestureRow: View {
-    let gesture: Gesture
-
-    var body: some View {
-        HStack(spacing: 11) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(Theme.accentSoft(gesture.hue))
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(Theme.accent(gesture.hue).opacity(0.25), lineWidth: 1)
-                GlyphView(drawing: gesture.samples.last ?? [], hue: gesture.hue, lineWidth: 2.4, glow: 0.4)
-                    .padding(3)
-            }
-            .frame(width: 42, height: 42)
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(gesture.name.isEmpty ? "Untitled" : gesture.name)
-                    .font(.system(size: 13, weight: .semibold))
-                    .lineLimit(1)
-                HStack(spacing: 4) {
-                    if gesture.action.isIncomplete || gesture.action == GestureAction.none {
-                        Image(systemName: "exclamationmark.circle.fill")
-                            .font(.system(size: 10))
-                            .foregroundStyle(Color(red: 1.0, green: 0.74, blue: 0.30))
-                    }
-                    Text(gesture.action.title)
-                        .font(.system(size: 11))
-                        .foregroundStyle(Theme.secondary)
-                        .lineLimit(1)
+    private func appRow(_ bundleID: String) -> some View {
+        let n: Int = store.gestures.filter { $0.scope.contains(bundleID) }.count
+        return HStack(spacing: 9) {
+            Group {
+                if let img = appIcon(bundleID: bundleID) {
+                    Image(nsImage: img).resizable().interpolation(.high)
+                } else {
+                    Image(systemName: "app.dashed").resizable().scaledToFit().padding(2)
                 }
             }
+            .frame(width: 18, height: 18)
+            Text(appName(bundleID: bundleID)).font(.system(size: 13)).lineLimit(1)
             Spacer(minLength: 4)
-            if !gesture.enabled {
-                Image(systemName: "pause.circle.fill")
-                    .foregroundStyle(Theme.tertiary)
-                    .help("Paused")
-                    .accessibilityLabel("Paused")
-            }
+            countText(n)
         }
-        .padding(.vertical, 3)
-        .opacity(gesture.enabled ? 1 : 0.55)
         .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private func countText(_ n: Int?) -> some View {
+        if let n = n {
+            Text("\(n)")
+                .font(.system(size: 11, weight: .medium))
+                .monospacedDigit()
+                .foregroundStyle(Theme.tertiary)
+        }
     }
 }
 

@@ -47,7 +47,7 @@ jobs:
         run: |
           mkdir -p logs screenshots
           status=0
-          for screen in main recorder picker settings overlay; do
+          for screen in main library actions templates onboarding recorder picker settings overlay; do
             echo "--- $screen"
             SIGIL_DEMO=1 SIGIL_DEMO_SCREEN="$screen" \
               dist/Sigil.app/Contents/MacOS/Sigil >"logs/$screen.log" 2>&1 &
