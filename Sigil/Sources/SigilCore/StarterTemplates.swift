@@ -66,7 +66,7 @@ public enum StarterTemplates {
             let dense = densify(poly, step: 0.012)
             for (i, p) in dense.enumerated() {
                 // small deterministic wobble, different per variant
-                let wobble = 0.006 * sin(Double(i) * 0.9 + Double(k) * 1.7)
+                let wobble = 0.0025 * sin(Double(i) * 0.22 + Double(k) * 1.7)   // gentle, hand-drawn
                 let x = 0.5 + (p.0 - 0.5) * scale + dx + wobble
                 let y = 0.5 + (p.1 - 0.5) * scale + dy - wobble
                 out.append(InkPoint(x: min(max(x, 0), 1), y: min(max(y, 0), 1), stroke: s))
