@@ -39,8 +39,8 @@ struct ScopePicker: View {
 
             if mode == .everywhere {
                 Text("Works in every app.")
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.secondary)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.secondary)
                     .transition(.opacity)
             } else {
                 onlyContent
@@ -76,16 +76,16 @@ struct ScopePicker: View {
             }
             if scope.isEmpty {
                 HStack(spacing: 6) {
-                    Image(systemName: "exclamationmark.triangle.fill")
+                    Image(systemName: "exclamationmark.triangle")
                     Text("Add an app — until you do, this gesture still works everywhere.")
                 }
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(Color(red: 1.0, green: 0.74, blue: 0.30))
+                .font(.caption)
+                .foregroundStyle(Color.orange)
                 .transition(.opacity)
             } else {
                 Text("Only fires while one of these apps is in front.")
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.secondary)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.secondary)
             }
         }
     }
@@ -95,14 +95,13 @@ struct ScopePicker: View {
             showAdd = true
         } label: {
             Label("Add App", systemImage: "plus")
-                .font(.system(size: 12, weight: .semibold))
+                .font(.subheadline)
                 .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .background(Capsule().fill(Color.white.opacity(0.08)))
-                .overlay(Capsule().strokeBorder(Theme.hairline, lineWidth: 1))
+                .padding(.vertical, 4)
+                .background(Capsule().fill(Color.primary.opacity(0.06)))
         }
         .buttonStyle(.plain)
-        .foregroundStyle(Color.white.opacity(0.9))
+        .foregroundStyle(Color.primary)
         .popover(isPresented: $showAdd, arrowEdge: .bottom) {
             AddAppPopover(scope: $scope)
         }
@@ -132,26 +131,26 @@ private struct ScopeChip: View {
     @State private var hovering: Bool = false
 
     var body: some View {
-        HStack(spacing: 7) {
+        HStack(spacing: 6) {
             Group {
                 if let img = appIcon(bundleID: bundleID) {
                     Image(nsImage: img).resizable().interpolation(.high)
                 } else {
-                    Image(systemName: "app.dashed").foregroundStyle(Theme.secondary)
+                    Image(systemName: "app.dashed").foregroundStyle(Color.secondary)
                 }
             }
-            .frame(width: 18, height: 18)
+            .frame(width: 16, height: 16)
 
             Text(appName(bundleID: bundleID))
-                .font(.system(size: 12, weight: .medium))
+                .font(.subheadline)
                 .lineLimit(1)
+                .truncationMode(.tail)
 
             Button(action: onRemove) {
                 Image(systemName: "xmark")
-                    .font(.system(size: 9, weight: .bold))
-                    .foregroundStyle(hovering ? Color.white : Theme.secondary)
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(hovering ? Color.primary : Color.secondary)
                     .frame(width: 16, height: 16)
-                    .background(Circle().fill(Color.white.opacity(hovering ? 0.18 : 0.08)))
             }
             .buttonStyle(.plain)
             .onHover { hovering = $0 }
@@ -161,9 +160,8 @@ private struct ScopeChip: View {
         .padding(.leading, 8)
         .padding(.trailing, 6)
         .padding(.vertical, 5)
-        .background(Capsule().fill(Color.white.opacity(0.07)))
-        .overlay(Capsule().strokeBorder(Theme.hairline, lineWidth: 1))
-        .transition(.scale(scale: 0.8).combined(with: .opacity))
+        .background(Capsule().fill(Color.primary.opacity(0.06)))
+        .transition(.opacity)
     }
 }
 
@@ -197,14 +195,14 @@ private struct AddAppPopover: View {
     var body: some View {
         VStack(spacing: 10) {
             HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass").foregroundStyle(Theme.secondary)
+                Image(systemName: "magnifyingglass").foregroundStyle(Color.secondary)
                 TextField("Search apps", text: $search)
                     .textFieldStyle(.plain)
-                    .font(.system(size: 13))
+                    .font(.body)
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
-            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.white.opacity(0.07)))
+            .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.panel))
 
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 2) {
@@ -218,8 +216,8 @@ private struct AddAppPopover: View {
                     }
                     if loaded && runningShown.isEmpty && installedShown.isEmpty {
                         Text("No apps match “\(search)”")
-                            .font(.system(size: 12))
-                            .foregroundStyle(Theme.secondary)
+                            .font(.subheadline)
+                            .foregroundStyle(Color.secondary)
                             .padding(.top, 20)
                             .frame(maxWidth: .infinity)
                     }
@@ -235,10 +233,9 @@ private struct AddAppPopover: View {
     }
 
     private func header(_ t: String) -> some View {
-        Text(t.uppercased())
-            .font(.system(size: 10, weight: .semibold))
-            .tracking(0.8)
-            .foregroundStyle(Theme.tertiary)
+        Text(t)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(Color.secondary)
             .padding(.horizontal, 8)
             .padding(.top, 8)
             .padding(.bottom, 3)
@@ -289,21 +286,21 @@ private struct AppPopoverRow: View {
                     .interpolation(.high)
                     .frame(width: 24, height: 24)
                 Text(app.name)
-                    .font(.system(size: 13))
+                    .font(.body)
                     .lineLimit(1)
                 Spacer(minLength: 4)
                 if chosen {
                     Image(systemName: "checkmark")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(Theme.accent(Theme.defaultHue))
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Color.accentColor)
                 }
             }
             .padding(.horizontal, 8)
             .padding(.vertical, 5)
             .contentShape(Rectangle())
             .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(Color.white.opacity(hovering ? 0.08 : 0))
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(Color.primary.opacity(hovering ? 0.08 : 0))
             )
         }
         .buttonStyle(.plain)

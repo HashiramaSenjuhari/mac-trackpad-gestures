@@ -122,29 +122,22 @@ private struct Keycap: View {
     let size: CGFloat
 
     var body: some View {
-        let radius: CGFloat = size * 0.34
         Text(text)
-            .font(.system(size: size, weight: .medium, design: .rounded))
-            .foregroundStyle(Color.white.opacity(0.88))
+            .font(.system(size: size, weight: .medium))
+            .foregroundStyle(Color.secondary)
             .fixedSize()
             .padding(.horizontal, size * 0.32)
             .frame(minWidth: size * 1.75, minHeight: size * 1.6)
             .background(
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .fill(LinearGradient(colors: [Color.white.opacity(0.15), Color.white.opacity(0.07)],
-                                         startPoint: .top, endPoint: .bottom))
+                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    .fill(Color.primary.opacity(0.08))
             )
-            .overlay(
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .strokeBorder(Color.white.opacity(0.14), lineWidth: 0.75)
-            )
-            .shadow(color: Color.black.opacity(0.65), radius: 0, x: 0, y: max(1, size * 0.1))
     }
 }
 
 // MARK: - AnimatedGlyph
 
-/// Glowing ink of a drawing that replays stroke by stroke (on hover, on `replaying(_:)`
+/// Ink of a drawing that replays stroke by stroke (on hover, on `replaying(_:)`
 /// token change, or in a loop with `autoplay`). Static full glyph otherwise.
 struct AnimatedGlyph: View {
     var drawing: Drawing
@@ -223,7 +216,7 @@ struct AnimatedGlyph: View {
         let visibleStarts: Int = min(starts.count, max(1, InkGeometry.strokes(shown).count))
         let tip: Bool = animating && fraction < 1 && !shown.isEmpty
         return ZStack {
-            InkCanvas(ink: shown, hue: hue, showPenTip: tip, lineWidth: lineWidth, glow: 0.6)
+            InkCanvas(ink: shown, hue: hue, showPenTip: tip, lineWidth: lineWidth, glow: 0.8)
             StartDots(starts: Array(starts.prefix(visibleStarts)), hue: hue, lineWidth: lineWidth)
         }
     }
@@ -279,9 +272,7 @@ private struct StartDots: View {
             for s in starts {
                 let c = InkGeometry.point(s, in: rect)
                 let area = CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)
-                context.stroke(Path(ellipseIn: area), with: .color(Color.white.opacity(0.85)), lineWidth: 1.2)
-                context.stroke(Path(ellipseIn: area.insetBy(dx: -1.2, dy: -1.2)),
-                               with: .color(Theme.accent(hue).opacity(0.5)), lineWidth: 1)
+                context.stroke(Path(ellipseIn: area), with: .color(Theme.accent(hue).opacity(0.6)), lineWidth: 1)
             }
         }
         .allowsHitTesting(false)
@@ -308,8 +299,7 @@ struct ScopeBadge: View {
         HStack(spacing: 5) {
             if scope.isEmpty {
                 Image(systemName: "globe")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(Theme.secondary)
+                    .font(.caption)
                 Text("Everywhere")
             } else {
                 HStack(spacing: -3) {
@@ -324,15 +314,9 @@ struct ScopeBadge: View {
                 }
             }
         }
-        .font(.system(size: 11, weight: .medium))
-        .foregroundStyle(Color.white.opacity(0.78))
+        .font(.caption)
+        .foregroundStyle(Color.secondary)
         .lineLimit(1)
-        .padding(.leading, scope.isEmpty ? 7 : 4)
-        .padding(.trailing, 8)
-        .padding(.vertical, 3)
-        .background(Capsule().fill(Color.black.opacity(0.35)))
-        .background(.ultraThinMaterial, in: Capsule())
-        .overlay(Capsule().strokeBorder(Color.white.opacity(0.10), lineWidth: 0.75))
         .fixedSize()
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
@@ -356,7 +340,7 @@ private struct ScopeIcon: View {
                     .foregroundStyle(Theme.secondary)
             }
         }
-        .frame(width: 16, height: 16)
+        .frame(width: 14, height: 14)
     }
 }
 
@@ -368,17 +352,14 @@ struct ActionLine: View {
     var size: CGFloat = 13
 
     var body: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 6) {
             Image(systemName: action.symbol)
-                .font(.system(size: size - 2, weight: .semibold))
-                .foregroundStyle(Theme.accent(hue))
-                .frame(width: size + 9, height: size + 9)
-                .background(
-                    RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Theme.accentSoft(hue))
-                )
+                .font(.system(size: size - 2))
+                .foregroundStyle(Color.secondary)
+                .frame(width: size + 3)
             Text(action.title)
                 .font(.system(size: size))
-                .foregroundStyle(Theme.text.opacity(0.85))
+                .foregroundStyle(Color.primary)
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .frame(minWidth: 0, alignment: .leading)
@@ -424,8 +405,8 @@ struct ActionSentence: View {
 
     private var nameText: some View {
         Text(gesture.name.isEmpty ? "Untitled" : gesture.name)
-            .font(.system(size: 13, weight: .semibold))
-            .foregroundStyle(Theme.text)
+            .font(.system(size: 13, weight: .medium))
+            .foregroundStyle(Color.primary)
             .lineLimit(1)
             .truncationMode(.tail)
     }
@@ -467,7 +448,7 @@ struct ActionSentence: View {
 
     private var arrow: some View {
         Image(systemName: "arrow.right")
-            .font(.system(size: 11, weight: .semibold))
+            .font(.caption)
             .foregroundStyle(Theme.tertiary)
     }
 
@@ -479,24 +460,24 @@ struct ActionSentence: View {
 
     private var separator: some View {
         Text("·")
-            .font(.system(size: 13, weight: .bold))
+            .font(.system(size: 13))
             .foregroundStyle(Theme.tertiary)
     }
 
     private var miniGlyph: some View {
-        GlyphView(drawing: gesture.samples.first ?? [], hue: gesture.hue, lineWidth: 1.8, glow: 0.3)
+        GlyphView(drawing: gesture.samples.first ?? [], hue: gesture.hue, lineWidth: 1.8)
             .frame(width: 24, height: 24)
-            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Theme.accentSoft(gesture.hue)))
+            .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Theme.panel))
     }
 
     private var actionChip: some View {
         HStack(spacing: 6) {
             Image(systemName: gesture.action.symbol)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(Theme.accent(gesture.hue))
+                .font(.system(size: 12))
+                .foregroundStyle(Color.secondary)
             Text(gesture.action.title)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Theme.text)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(Color.primary)
                 .lineLimit(1)
                 .truncationMode(.tail)
             if let keys = keyDisplay(for: gesture.action) {

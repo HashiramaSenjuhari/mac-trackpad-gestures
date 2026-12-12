@@ -38,9 +38,9 @@ struct ActionLibraryView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 3) {
             Text("Action Library")
-                .font(Theme.rounded(28, .bold))
+                .font(.largeTitle.weight(.bold))
             Text("\(ActionCatalog.entries.count) things a gesture can do. Pick one, then draw the shape.")
-                .font(.system(size: 13))
+                .font(.subheadline)
                 .foregroundStyle(Theme.secondary)
         }
     }
@@ -58,11 +58,11 @@ struct ActionLibraryView: View {
                                   onCreate: { onCreate(entry) },
                                   onOpenGesture: onOpenGesture)
                         if idx < items.count - 1 {
-                            Divider().overlay(Theme.hairline).padding(.leading, 60)
+                            Divider().overlay(Theme.hairline).padding(.leading, 52)
                         }
                     }
                 }
-                .sigilCard(radius: 16, fill: Theme.panel)
+                .sigilCard(radius: 10, fill: Theme.panel)
             }
         }
     }
@@ -70,13 +70,13 @@ struct ActionLibraryView: View {
     private var emptyResult: some View {
         VStack(spacing: 10) {
             Image(systemName: "magnifyingglass")
-                .font(.system(size: 34, weight: .light))
+                .font(.largeTitle)
                 .foregroundStyle(Theme.tertiary)
             Text("No actions match “\(query)”")
-                .font(Theme.rounded(17, .semibold))
-                .foregroundStyle(Theme.secondary)
+                .font(.headline)
+                .foregroundStyle(Color.primary)
             Button("Clear Search") { query = "" }
-                .buttonStyle(SigilButtonStyle())
+                .buttonStyle(.bordered)
         }
         .frame(maxWidth: .infinity, minHeight: 320)
     }
@@ -115,16 +115,15 @@ private struct ActionRow: View {
     var body: some View {
         HStack(spacing: 12) {
             Image(systemName: entry.symbol)
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Theme.accent(Theme.defaultHue))
-                .frame(width: 36, height: 36)
-                .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(Theme.accentSoft(Theme.defaultHue)))
+                .font(.body)
+                .foregroundStyle(Color.secondary)
+                .frame(width: 28, height: 28)
 
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
                     Text(entry.title)
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.body)
+                        .foregroundStyle(Color.primary)
                         .lineLimit(1)
                     if entry.needsAccessibility {
                         accessibilityBadge
@@ -134,7 +133,7 @@ private struct ActionRow: View {
                     KeycapRow(display: k, size: 10)
                 } else {
                     Text(entry.subtitle)
-                        .font(.system(size: 12))
+                        .font(.subheadline)
                         .foregroundStyle(Theme.secondary)
                         .lineLimit(1)
                 }
@@ -143,15 +142,15 @@ private struct ActionRow: View {
             usedBy
             Button(action: onCreate) {
                 Label("Create gesture", systemImage: "plus")
-                    .font(.system(size: 12, weight: .semibold))
             }
-            .buttonStyle(SigilButtonStyle())
-            .opacity(hovering ? 1 : 0.85)
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .opacity(hovering ? 1 : 0)
             .help("Draw a new gesture for “\(entry.title)”")
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
-        .background(hovering ? Color.white.opacity(0.035) : Color.clear)
+        .background(hovering ? Color.primary.opacity(0.04) : Color.clear)
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.12), value: hovering)
         .accessibilityElement(children: .contain)
@@ -159,15 +158,10 @@ private struct ActionRow: View {
     }
 
     private var accessibilityBadge: some View {
-        HStack(spacing: 3) {
-            Image(systemName: "hand.raised.fill").font(.system(size: 8, weight: .bold))
-            Text("Accessibility").font(.system(size: 9, weight: .semibold))
-        }
-        .foregroundStyle(Color(red: 1.0, green: 0.74, blue: 0.30))
-        .padding(.horizontal, 6)
-        .padding(.vertical, 2)
-        .background(Capsule().fill(Color(red: 1.0, green: 0.74, blue: 0.30).opacity(0.12)))
-        .help("Needs Accessibility access to press keys")
+        Image(systemName: "hand.raised")
+            .font(.caption)
+            .foregroundStyle(Color.secondary)
+            .help("Needs Accessibility access to press keys")
     }
 
     @ViewBuilder
@@ -177,14 +171,14 @@ private struct ActionRow: View {
         } else {
             HStack(spacing: 4) {
                 Text("Used by")
-                    .font(.system(size: 11))
+                    .font(.caption)
                     .foregroundStyle(Theme.tertiary)
                 ForEach(users.prefix(3)) { g in
                     Button { onOpenGesture(g.id) } label: {
-                        GlyphView(drawing: g.samples.first ?? [], hue: g.hue, lineWidth: 1.8, glow: 0.3)
+                        GlyphView(drawing: g.samples.first ?? [], hue: g.hue, lineWidth: 1.8)
                             .frame(width: 26, height: 26)
-                            .background(RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .fill(Theme.accentSoft(g.hue)))
+                            .background(RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .fill(Theme.panel))
                     }
                     .buttonStyle(.plain)
                     .help(g.name)
@@ -192,7 +186,7 @@ private struct ActionRow: View {
                 }
                 if users.count > 3 {
                     Text("+\(users.count - 3)")
-                        .font(.system(size: 11, weight: .medium))
+                        .font(.caption)
                         .foregroundStyle(Theme.secondary)
                 }
             }

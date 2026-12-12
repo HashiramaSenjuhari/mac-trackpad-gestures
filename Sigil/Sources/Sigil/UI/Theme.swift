@@ -9,13 +9,16 @@ typealias Gesture = SigilCore.Gesture
 // MARK: - Palette
 
 enum Theme {
-    static let bg = Color(red: 0.039, green: 0.039, blue: 0.047)           // ~#0A0A0C
-    static let sidebar = Color(red: 0.055, green: 0.055, blue: 0.065)
-    static let panel = Color(red: 0.071, green: 0.071, blue: 0.082)        // ~#121215
-    static let panelRaised = Color(red: 0.098, green: 0.098, blue: 0.113)
-    static let hairline = Color.white.opacity(0.08)
-    static let secondary = Color.white.opacity(0.55)
-    static let tertiary = Color.white.opacity(0.32)
+    // Apple-style restraint: system semantic colours only, so the app follows the
+    // user's appearance (light/dark), contrast settings and accent colour like a
+    // first-party Mac app. No custom near-blacks, no glows, no gradients.
+    static let bg = Color(nsColor: .windowBackgroundColor)
+    static let sidebar = Color.clear                                   // native sidebar material shows through
+    static let panel = Color.primary.opacity(0.045)                    // grouped box fill
+    static let panelRaised = Color.primary.opacity(0.075)
+    static let hairline = Color(nsColor: .separatorColor)
+    static let secondary = Color.secondary
+    static let tertiary = Color(nsColor: .tertiaryLabelColor)
     static let defaultHue: Double = 0.58
 
     static let hues: [Double] = [0.0, 0.06, 0.12, 0.25, 0.38, 0.47, 0.54, 0.62, 0.72, 0.82, 0.92]
@@ -29,29 +32,30 @@ enum Theme {
         Color(hue: wrap(hue), saturation: saturation, brightness: brightness)
     }
 
-    // One accent for the whole app. Blue reads as calm, trustworthy and focused, and it is
-    // macOS's own accent (switches, focus rings), so Sigil feels native rather than loud.
-    // Light tint = text/icons/ink core (≈7:1 contrast on the black background);
-    // deep tint = glow and gradient tail. The `hue` arguments are kept so callers compile,
-    // but are intentionally ignored: no per-gesture rainbow.
-    static let brand = Color(red: 0.039, green: 0.518, blue: 1.0)        // #0A84FF, macOS system blue (dark)
-    static let brandLight = Color(red: 0.420, green: 0.710, blue: 1.0)   // #6BB5FF
-    static let text = Color(red: 0.961, green: 0.961, blue: 0.969)       // #F5F5F7, Apple's label white
+    // One accent: the user's own macOS accent colour (blue by default) — calm,
+    // trustworthy, and exactly what every first-party app uses. `hue` arguments
+    // are kept so callers compile but are ignored: no per-gesture rainbow.
+    static let brand = Color.accentColor
+    static let brandLight = Color.accentColor
+    static let text = Color.primary
 
-    static func accent(_ hue: Double) -> Color { brandLight }
-    static func accentDeep(_ hue: Double) -> Color { brand }
-    static func accentSoft(_ hue: Double) -> Color { brand.opacity(0.16) }
+    static func accent(_ hue: Double) -> Color { Color.accentColor }
+    static func accentDeep(_ hue: Double) -> Color { Color.accentColor }
+    static func accentSoft(_ hue: Double) -> Color { Color.accentColor.opacity(0.12) }
 
     static func gradient(_ hue: Double) -> LinearGradient {
         LinearGradient(colors: [accent(hue), accentDeep(hue)], startPoint: .topLeading, endPoint: .bottomTrailing)
     }
 
+    /// SF Pro (the system face). Kept under the old name so callers compile;
+    /// SF Rounded is no longer used — it read as playful/"generated".
     static func rounded(_ size: CGFloat, _ weight: Font.Weight = .bold) -> Font {
-        Font.system(size: size, weight: weight, design: .rounded)
+        Font.system(size: size, weight: weight == .bold ? .semibold : weight)
     }
 
-    static let spring: Animation = .spring(response: 0.38, dampingFraction: 0.78)
-    static let softSpring: Animation = .spring(response: 0.5, dampingFraction: 0.85)
+    // Quiet, critically-damped motion — things settle, they don't bounce.
+    static let spring: Animation = .smooth(duration: 0.25)
+    static let softSpring: Animation = .smooth(duration: 0.35)
 
     /// Resolves the user's trigger key from the raw @AppStorage string.
     static func trigger(_ raw: String) -> TriggerKey {
@@ -68,11 +72,7 @@ struct CardBackground: ViewModifier {
     func body(content: Content) -> some View {
         content
             .background(
-                RoundedRectangle(cornerRadius: radius, style: .continuous).fill(fill)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .strokeBorder(Theme.hairline, lineWidth: 1)
+                RoundedRectangle(cornerRadius: min(radius, 10), style: .continuous).fill(fill)
             )
     }
 }
@@ -102,26 +102,24 @@ private struct SigilButtonBody: View {
     @Environment(\.isEnabled) private var isEnabled
 
     private var fillStyle: AnyShapeStyle {
-        if prominent { return AnyShapeStyle(tint) }
-        return AnyShapeStyle(Color.white.opacity(hovering ? 0.14 : 0.08))
+        if prominent { return AnyShapeStyle(Color.accentColor) }
+        return AnyShapeStyle(Color.primary.opacity(hovering ? 0.11 : 0.07))
     }
 
     private var textColor: Color {
-        if prominent { return Color.black.opacity(0.85) }
-        if destructive { return Color(red: 1.0, green: 0.42, blue: 0.40) }
-        return Color.white.opacity(0.92)
+        if prominent { return Color.white }
+        if destructive { return Color.red }
+        return Color.primary
     }
 
     var body: some View {
         configuration.label
-            .font(.system(size: 13, weight: .semibold))
+            .font(.system(size: 13, weight: prominent ? .medium : .regular))
             .foregroundStyle(textColor)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 7)
-            .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(fillStyle))
-            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(Theme.hairline, lineWidth: 1))
-            .brightness(hovering && prominent ? 0.06 : 0)
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 5)
+            .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(fillStyle))
+            .opacity(configuration.isPressed ? 0.75 : 1)
             .opacity(isEnabled ? 1 : 0.4)
             .onHover { hovering = $0 }
             .animation(.easeOut(duration: 0.12), value: hovering)
@@ -138,20 +136,14 @@ struct SectionHeader: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            if let symbol = symbol {
-                Image(systemName: symbol)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(Theme.secondary)
-            }
-            Text(title.uppercased())
-                .font(.system(size: 11, weight: .semibold))
-                .tracking(0.8)
-                .foregroundStyle(Theme.secondary)
+            Text(title)
+                .font(.headline)
+                .foregroundStyle(Color.primary)
             Spacer()
             if let trailing = trailing {
                 Text(trailing)
-                    .font(.system(size: 11))
-                    .foregroundStyle(Theme.tertiary)
+                    .font(.subheadline)
+                    .foregroundStyle(Theme.secondary)
             }
         }
     }
@@ -163,31 +155,18 @@ struct PulsingDot: View {
     @State private var phase = false
 
     var body: some View {
-        ZStack {
-            Circle()
-                .fill(color.opacity(0.35))
-                .frame(width: 16, height: 16)
-                .scaleEffect(phase && pulsing ? 1.0 : 0.5)
-                .opacity(phase && pulsing ? 0.0 : 0.9)
-            Circle()
-                .fill(color)
-                .frame(width: 8, height: 8)
-                .shadow(color: color.opacity(0.8), radius: 4)
-        }
-        .frame(width: 16, height: 16)
-        .onAppear {
-            withAnimation(.easeOut(duration: 1.6).repeatForever(autoreverses: false)) {
-                phase = true
-            }
-        }
-        .accessibilityHidden(true)
+        Circle()
+            .fill(color)
+            .frame(width: 8, height: 8)
+            .frame(width: 16, height: 16)
+            .accessibilityHidden(true)
     }
 }
 
 struct DottedGrid: View {
     var spacing: CGFloat = 22
     var dot: CGFloat = 1.4
-    var opacity: Double = 0.10
+    var opacity: Double = 0.0   // grid removed (decoration); kept for API compatibility
 
     var body: some View {
         Canvas { ctx, size in
@@ -201,7 +180,7 @@ struct DottedGrid: View {
                 }
                 y += spacing
             }
-            ctx.fill(path, with: .color(Color.white.opacity(opacity)))
+            if opacity > 0 { ctx.fill(path, with: .color(Color.primary.opacity(opacity))) }
         }
         .allowsHitTesting(false)
     }
@@ -258,9 +237,9 @@ struct ConsistencyInfo {
         guard let d = Recognizer.consistency(samples) else { return nil }
         let frac = max(0.06, 1.0 - min(d, 4.0) / 4.0)
         if d < 1.2 { return ConsistencyInfo(label: "Very consistent", fraction: frac, color: Theme.brandLight) }
-        if d < 2.0 { return ConsistencyInfo(label: "Consistent", fraction: frac, color: Color(red: 0.55, green: 0.85, blue: 0.40)) }
-        if d < 3.0 { return ConsistencyInfo(label: "A bit varied", fraction: frac, color: Color(red: 1.0, green: 0.74, blue: 0.30)) }
-        return ConsistencyInfo(label: "Varied", fraction: frac, color: Color(red: 1.0, green: 0.45, blue: 0.40))
+        if d < 2.0 { return ConsistencyInfo(label: "Consistent", fraction: frac, color: Theme.brandLight) }
+        if d < 3.0 { return ConsistencyInfo(label: "A bit varied", fraction: frac, color: Color.orange) }
+        return ConsistencyInfo(label: "Varied", fraction: frac, color: Color.red)
     }
 }
 
@@ -274,15 +253,14 @@ struct ConsistencyMeter: View {
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(Theme.secondary)
             ZStack(alignment: .leading) {
-                Capsule().fill(Color.white.opacity(0.08)).frame(width: 110, height: 6)
+                Capsule().fill(Color.primary.opacity(0.08)).frame(width: 110, height: 4)
                 if let info = info {
-                    Capsule().fill(info.color).frame(width: 110 * CGFloat(info.fraction), height: 6)
-                        .shadow(color: info.color.opacity(0.6), radius: 4)
+                    Capsule().fill(info.color).frame(width: 110 * CGFloat(info.fraction), height: 4)
                 }
             }
             Text(info?.label ?? "Add at least 2 samples")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(info?.color ?? Theme.tertiary)
+                .font(.system(size: 12))
+                .foregroundStyle(Theme.secondary)
         }
         .animation(Theme.spring, value: info?.label)
     }
@@ -299,7 +277,7 @@ struct AccessibilityBanner: View {
             if !trusted {
                 HStack(spacing: 10) {
                     Image(systemName: "hand.raised.fill")
-                        .foregroundStyle(Color(red: 1.0, green: 0.74, blue: 0.30))
+                        .foregroundStyle(Color.orange)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Accessibility access needed")
                             .font(.system(size: 12, weight: .semibold))
@@ -309,16 +287,11 @@ struct AccessibilityBanner: View {
                     }
                     Spacer(minLength: 8)
                     Button("Grant Access…") { Permissions.requestAccessibility() }
-                        .buttonStyle(SigilButtonStyle(prominent: true, tint: Color(red: 1.0, green: 0.74, blue: 0.30)))
+                        .buttonStyle(SigilButtonStyle(prominent: true))
                 }
                 .padding(12)
                 .background(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(Color(red: 1.0, green: 0.74, blue: 0.30).opacity(0.10))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .strokeBorder(Color(red: 1.0, green: 0.74, blue: 0.30).opacity(0.25), lineWidth: 1)
+                    RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.panel)
                 )
                 .transition(.opacity.combined(with: .move(edge: .bottom)))
             }

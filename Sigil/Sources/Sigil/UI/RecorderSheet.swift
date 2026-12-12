@@ -160,7 +160,7 @@ struct RecorderSheet: View {
                     } label: {
                         Label("Continue", systemImage: "arrow.right")
                     }
-                    .buttonStyle(SigilButtonStyle(prominent: true, tint: Theme.accent(displayHue)))
+                    .buttonStyle(SigilButtonStyle(prominent: true))
                     .keyboardShortcut(.defaultAction)
                     .disabled(!canContinue)
                 } else {
@@ -169,7 +169,7 @@ struct RecorderSheet: View {
                     } label: {
                         Text(model.samples.count == 1 ? "Add 1 Sample" : "Add \(model.samples.count) Samples")
                     }
-                    .buttonStyle(SigilButtonStyle(prominent: true, tint: Theme.accent(displayHue)))
+                    .buttonStyle(SigilButtonStyle(prominent: true))
                     .keyboardShortcut(.defaultAction)
                     .disabled(!canContinue)
                 }
@@ -192,17 +192,17 @@ struct RecorderSheet: View {
             ConsistencyMeter(samples: allSamples)
             if let c = conflict {
                 HStack(spacing: 6) {
-                    Image(systemName: "exclamationmark.triangle.fill")
+                    Image(systemName: "exclamationmark.triangle")
                     Text("Looks a lot like “\(c.name)” — they may get mixed up.")
                 }
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(Color(red: 1.0, green: 0.74, blue: 0.30))
+                .font(.caption)
+                .foregroundStyle(Color.orange)
                 .transition(.opacity)
             }
             if let hint = model.hint {
                 Text(hint)
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.secondary)
+                    .font(.caption)
+                    .foregroundStyle(Color.secondary)
                     .transition(.opacity)
             }
         }
@@ -227,7 +227,7 @@ struct RecorderSheet: View {
                    subtitle: "Step 2 of 2 · Name it, choose where it works, then pick what it does.")
 
             HStack(alignment: .top, spacing: 16) {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 20) {
                     nameCard
                     whereCard
                     Spacer(minLength: 0)
@@ -239,12 +239,8 @@ struct RecorderSheet: View {
             }
 
             ActionSentence(gesture: previewGesture, trigger: Theme.trigger(triggerRaw))
+                .foregroundStyle(Color.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
-                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.accentSoft(hue).opacity(0.7)))
-                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(Theme.accent(hue).opacity(0.28), lineWidth: 1))
 
             HStack {
                 Button("Cancel") { dismiss() }
@@ -258,7 +254,7 @@ struct RecorderSheet: View {
                 .buttonStyle(SigilButtonStyle())
                 Spacer()
                 Button("Create Gesture") { create() }
-                    .buttonStyle(SigilButtonStyle(prominent: true, tint: Theme.accent(hue)))
+                    .buttonStyle(SigilButtonStyle(prominent: true))
                     .keyboardShortcut(.defaultAction)
                     .disabled(action.isIncomplete)
             }
@@ -274,37 +270,38 @@ struct RecorderSheet: View {
     }
 
     private var nameCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Name")
+                .font(.headline)
             HStack(spacing: 12) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Theme.accentSoft(hue))
-                    GlyphView(drawing: model.samples.last ?? [], hue: hue, lineWidth: 3, glow: 0.6)
-                        .padding(5)
-                }
-                .frame(width: 56, height: 56)
+                GlyphView(drawing: model.samples.last ?? [], hue: hue, lineWidth: 3)
+                    .padding(6)
+                    .frame(width: 48, height: 48)
+                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Theme.panel))
 
                 TextField("Gesture name", text: $name)
                     .textFieldStyle(.plain)
-                    .font(Theme.rounded(22))
+                    .font(.title3)
                     .onChange(of: name) { _, v in
                         if v.count > 40 { name = String(v.prefix(40)) }
                     }
                     .accessibilityLabel("Gesture name")
             }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .sigilCard(radius: 10)
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .sigilCard(radius: 16)
     }
 
     private var whereCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            SectionHeader(title: "Where", symbol: "app.dashed")
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Where")
+                .font(.headline)
             ScopePicker(scope: $scope)
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .sigilCard(radius: 10)
         }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .sigilCard(radius: 16)
     }
 
     private func create() {
@@ -321,10 +318,10 @@ struct RecorderSheet: View {
     private func header(title: String, subtitle: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(title)
-                .font(Theme.rounded(24))
+                .font(.title2.weight(.semibold))
             Text(subtitle)
-                .font(.system(size: 13))
-                .foregroundStyle(Theme.secondary)
+                .font(.subheadline)
+                .foregroundStyle(Color.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -342,59 +339,37 @@ struct RecorderCanvas: View {
     var body: some View {
         let active = engine.drawing
         ZStack {
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .fill(Color.black.opacity(0.6))
-            DottedGrid()
-                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-            LiveCanvas(live: engine.live, hue: hue, lineWidth: 6)
-                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(flash ? Theme.panelRaised : Theme.panel)
+            LiveCanvas(live: engine.live, hue: hue, lineWidth: 5)
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
 
             VStack {
                 Spacer()
                 if !active {
                     instruction
-                        .padding(.bottom, 16)
-                        .transition(.opacity.combined(with: .move(edge: .bottom)))
+                        .padding(.bottom, 14)
+                        .transition(.opacity)
                 }
             }
-
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .fill(Theme.accent(hue).opacity(0.3))
-                .opacity(flash ? 1 : 0)
-                .allowsHitTesting(false)
-
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .strokeBorder(active ? AnyShapeStyle(Theme.gradient(hue)) : AnyShapeStyle(Theme.hairline),
-                              lineWidth: active ? 2.5 : 1)
         }
         .aspectRatio(CGFloat(Ink.trackpadAspect), contentMode: .fit)
-        .shadow(color: Theme.accent(hue).opacity(active ? 0.4 : 0), radius: 26)
         .animation(.easeOut(duration: 0.2), value: active)
         .onChange(of: flashTick) { _, _ in
             flash = true
             DispatchQueue.main.async {
-                withAnimation(.easeOut(duration: 0.55)) { flash = false }
+                withAnimation(.easeOut(duration: 0.4)) { flash = false }
             }
         }
         .accessibilityLabel("Gesture drawing area")
     }
 
     private var instruction: some View {
-        HStack(spacing: 8) {
-            Text("Hold")
-            Text(triggerSymbol)
-                .font(.system(size: 13, weight: .bold, design: .rounded))
-                .padding(.horizontal, 7)
-                .padding(.vertical, 2)
-                .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.white.opacity(0.14)))
-            Text("and draw on your trackpad — let go to capture")
-        }
-        .font(.system(size: 13, weight: .medium))
-        .foregroundStyle(Color.white.opacity(0.8))
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
-        .background(Capsule().fill(Color.white.opacity(0.07)))
-        .overlay(Capsule().strokeBorder(Theme.hairline, lineWidth: 1))
+        Text("Hold \(triggerSymbol) and draw on your trackpad. Let go to capture.")
+            .font(.subheadline)
+            .foregroundStyle(Color.secondary)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 16)
     }
 }
 
@@ -413,13 +388,11 @@ struct SampleTray: View {
                         model.remove(at: pair.offset)
                     }
                     .frame(width: 100, height: 76)
-                    .transition(.asymmetric(
-                        insertion: .scale(scale: 0.3).combined(with: .opacity).combined(with: .offset(y: -80)),
-                        removal: .scale(scale: 0.5).combined(with: .opacity)))
+                    .transition(.opacity)
                 }
                 ForEach(0..<placeholders, id: \.self) { _ in
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .strokeBorder(Color.white.opacity(0.2), style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(Theme.panel)
                         .frame(width: 100, height: 76)
                         .overlay(
                             Image(systemName: "scribble.variable")
@@ -449,16 +422,15 @@ struct StrokeBadge: View {
             if live.ink.count > 1 && count >= 2 {
                 HStack(spacing: 8) {
                     Text("Stroke \(count)")
-                        .font(.system(size: 12, weight: .bold, design: .rounded))
-                        .foregroundStyle(Theme.accent(hue))
-                    Text("Lift your finger between strokes · keep the key held")
-                        .font(.system(size: 11))
-                        .foregroundStyle(Theme.secondary)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Color.primary)
+                    Text("Lift your finger between strokes and keep the key held")
+                        .font(.caption)
+                        .foregroundStyle(Color.secondary)
                 }
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
-                .background(Capsule().fill(Color.black.opacity(0.55)))
-                .overlay(Capsule().strokeBorder(Theme.hairline, lineWidth: 1))
+                .background(Capsule().fill(Theme.panelRaised))
                 .transition(.opacity)
             }
         }

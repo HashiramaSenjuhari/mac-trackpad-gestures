@@ -14,7 +14,6 @@ struct SigilApp: App {
                 .environmentObject(store)
                 .environmentObject(engine)
                 .frame(minWidth: 860, minHeight: 560)
-                .preferredColorScheme(.dark)
         }
         .defaultSize(width: 1000, height: 660)
 
@@ -75,7 +74,7 @@ struct MenuBarContent: View {
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
-        NSApp.appearance = NSAppearance(named: .darkAqua)
+        AppAppearance.apply(AppAppearance.current)
         NSApp.setActivationPolicy(Prefs.showInDock ? .regular : .accessory)
         DrawingEngine.shared.start()
         runDemoHooks()
@@ -138,6 +137,33 @@ enum DemoSeed {
             default: break
             }
             store.add(g)
+        }
+    }
+}
+
+
+// MARK: - Appearance
+
+/// System (follow macOS), Light or Dark. Defaults to Dark, the look the user asked for;
+/// "System" behaves like any first-party Mac app.
+enum AppAppearance: String, CaseIterable, Identifiable {
+    case system, light, dark
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .system: return "System"
+        case .light: return "Light"
+        case .dark: return "Dark"
+        }
+    }
+    static var current: AppAppearance {
+        AppAppearance(rawValue: UserDefaults.standard.string(forKey: "appearance") ?? "") ?? .dark
+    }
+    static func apply(_ a: AppAppearance) {
+        switch a {
+        case .system: NSApp.appearance = nil
+        case .light: NSApp.appearance = NSAppearance(named: .aqua)
+        case .dark: NSApp.appearance = NSAppearance(named: .darkAqua)
         }
     }
 }

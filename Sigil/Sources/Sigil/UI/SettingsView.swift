@@ -7,6 +7,7 @@ struct SettingsView: View {
     @EnvironmentObject var store: GestureStore
     @EnvironmentObject var engine: DrawingEngine
 
+    @AppStorage("appearance") private var appearanceRaw: String = AppAppearance.dark.rawValue
     @AppStorage("trigger") private var triggerRaw: String = TriggerKey.option.rawValue
     @AppStorage("showOverlay") private var showOverlay: Bool = true
     @AppStorage("freezePointer") private var freezePointer: Bool = true
@@ -57,10 +58,7 @@ struct SettingsView: View {
             aboutSection
         }
         .formStyle(.grouped)
-        .scrollContentBackground(.hidden)
-        .background(Theme.bg)
         .frame(width: 540, height: 680)
-        .preferredColorScheme(.dark)
         .onReceive(timer) { _ in
             accessibility = Permissions.accessibility
             launchAtLogin = (SMAppService.mainApp.status == .enabled)
@@ -110,6 +108,14 @@ struct SettingsView: View {
             Toggle("Open at login", isOn: loginBinding)
             if let e = loginError {
                 Text(e).font(.footnote).foregroundStyle(.red)
+            }
+            Picker("Appearance", selection: $appearanceRaw) {
+                ForEach(AppAppearance.allCases) { a in
+                    Text(a.title).tag(a.rawValue)
+                }
+            }
+            .onChange(of: appearanceRaw) { _, newValue in
+                AppAppearance.apply(AppAppearance(rawValue: newValue) ?? .dark)
             }
             Toggle("Show in Dock", isOn: $showInDock)
                 .onChange(of: showInDock) { _, newValue in
@@ -194,12 +200,12 @@ struct StatusPill: View {
     let badText: String
 
     var body: some View {
-        let color: Color = ok ? Color(red: 0.35, green: 0.85, blue: 0.55) : Color(red: 1.0, green: 0.45, blue: 0.40)
+        let color: Color = ok ? Color.green : Color.red
         HStack(spacing: 5) {
             Circle().fill(color).frame(width: 7, height: 7)
             Text(ok ? okText : badText)
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(color)
+                .font(.subheadline)
+                .foregroundStyle(Color.secondary)
         }
     }
 }

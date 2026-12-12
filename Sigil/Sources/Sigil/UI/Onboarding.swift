@@ -36,9 +36,6 @@ struct OnboardingView: View {
     var body: some View {
         ZStack {
             Theme.bg
-            RadialGradient(colors: [Theme.accent(heroHue).opacity(0.16), Color.clear],
-                           center: .top, startRadius: 0, endRadius: 420)
-                .animation(.easeInOut(duration: 0.6), value: page)
             VStack(spacing: 0) {
                 pageContent
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -46,14 +43,6 @@ struct OnboardingView: View {
             }
         }
         .frame(width: 720, height: 520)
-    }
-
-    private var heroHue: Double {
-        switch page {
-        case 0: return 0.58
-        case 1: return 0.38
-        default: return 0.80
-        }
     }
 
     private var pageTransition: AnyTransition {
@@ -87,8 +76,8 @@ struct OnboardingView: View {
         HStack {
             Button("Skip") { onFinish() }
                 .buttonStyle(.plain)
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(Theme.secondary)
+                .font(.body)
+                .foregroundStyle(Color.secondary)
                 .keyboardShortcut(.cancelAction)
                 .help("Skip setup — you can add gestures any time")
                 .frame(width: 160, alignment: .leading)
@@ -116,9 +105,9 @@ struct OnboardingView: View {
     private var pageDots: some View {
         HStack(spacing: 8) {
             ForEach(0..<pageCount, id: \.self) { i in
-                Capsule()
-                    .fill(i == page ? Theme.accent(heroHue) : Color.white.opacity(0.2))
-                    .frame(width: i == page ? 22 : 7, height: 7)
+                Circle()
+                    .fill(i == page ? Color.primary.opacity(0.6) : Color.primary.opacity(0.2))
+                    .frame(width: 7, height: 7)
             }
         }
         .animation(Theme.spring, value: page)
@@ -130,15 +119,15 @@ struct OnboardingView: View {
     private var primaryButton: some View {
         if page < pageCount - 1 {
             Button { go(to: page + 1) } label: {
-                Label(page == 0 ? "Get Started" : "Continue", systemImage: "arrow.right")
+                Text(page == 0 ? "Get Started" : "Continue")
             }
-            .buttonStyle(SigilButtonStyle(prominent: true, tint: Theme.accent(heroHue)))
+            .buttonStyle(SigilButtonStyle(prominent: true))
             .keyboardShortcut(.defaultAction)
         } else {
             Button { finishWithSelection() } label: {
                 Text(addLabel)
             }
-            .buttonStyle(SigilButtonStyle(prominent: true, tint: Theme.accent(heroHue)))
+            .buttonStyle(SigilButtonStyle(prominent: true))
             .keyboardShortcut(.defaultAction)
         }
     }
@@ -179,40 +168,29 @@ private struct WelcomePage: View {
     }
 
     var body: some View {
-        VStack(spacing: 18) {
+        VStack(spacing: 20) {
             Spacer(minLength: 0)
-            ZStack {
-                RoundedRectangle(cornerRadius: 26, style: .continuous).fill(Color.black.opacity(0.55))
-                DottedGrid(spacing: 20, dot: 1.3, opacity: 0.09)
-                    .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
-                AnimatedGlyph(drawing: current.samples.first ?? [], hue: current.hue, lineWidth: 6, autoplay: true)
-                    .id(current.id)
-                    .padding(18)
-                    .transition(.opacity)
-                RoundedRectangle(cornerRadius: 26, style: .continuous)
-                    .strokeBorder(Theme.accent(current.hue).opacity(0.3), lineWidth: 1)
-            }
-            .frame(width: 230, height: 230 / CGFloat(Ink.trackpadAspect) * 1.25)
-            .shadow(color: Theme.accent(current.hue).opacity(0.3), radius: 30)
-            .animation(.easeInOut(duration: 0.5), value: index)
-            .accessibilityHidden(true)
+            AnimatedGlyph(drawing: current.samples.first ?? [], hue: current.hue, lineWidth: 5, autoplay: true)
+                .id(current.id)
+                .padding(18)
+                .frame(width: 200, height: 200 / CGFloat(Ink.trackpadAspect) * 1.25)
+                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.panel))
+                .animation(.easeInOut(duration: 0.5), value: index)
+                .accessibilityHidden(true)
 
             VStack(spacing: 10) {
                 Text("Draw it. Done.")
-                    .font(Theme.rounded(44))
+                    .font(.largeTitle.weight(.bold))
                 Text("Hold \(trigger.symbol), sketch a shape on your trackpad, and let go. Sigil runs whatever you’ve taught that shape to do.")
-                    .font(.system(size: 15))
-                    .foregroundStyle(Theme.secondary)
+                    .font(.body)
+                    .foregroundStyle(Color.secondary)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: 430)
             }
 
-            HStack(spacing: 6) {
-                Image(systemName: "lock.fill")
-                Text("Everything stays on your Mac.")
-            }
-            .font(.system(size: 12, weight: .medium))
-            .foregroundStyle(Theme.tertiary)
+            Text("Everything stays on your Mac.")
+                .font(.caption)
+                .foregroundStyle(Color.secondary)
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 40)
@@ -230,7 +208,6 @@ private struct TryItPage: View {
     @EnvironmentObject var engine: DrawingEngine
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var model = TryItModel()
-    @State private var celebrate: Bool = false
 
     private let hue: Double = 0.38
 
@@ -238,10 +215,10 @@ private struct TryItPage: View {
         VStack(spacing: 18) {
             VStack(spacing: 6) {
                 Text("Give it a try")
-                    .font(Theme.rounded(30))
+                    .font(.title.weight(.bold))
                 Text("Nothing will run — this is just for practice.")
-                    .font(.system(size: 13))
-                    .foregroundStyle(Theme.secondary)
+                    .font(.body)
+                    .foregroundStyle(Color.secondary)
             }
 
             canvas
@@ -254,12 +231,6 @@ private struct TryItPage: View {
         .padding(.top, 10)
         .onAppear { startRecording() }
         .onDisappear { engine.endRecording() }
-        .onChange(of: model.count) { _, _ in
-            celebrate = false
-            withAnimation(reduceMotion ? .easeOut(duration: 0.15) : .spring(response: 0.45, dampingFraction: 0.55)) {
-                celebrate = true
-            }
-        }
     }
 
     private func startRecording() {
@@ -271,26 +242,17 @@ private struct TryItPage: View {
 
     private var canvas: some View {
         ZStack {
-            RoundedRectangle(cornerRadius: 22, style: .continuous).fill(Color.black.opacity(0.6))
-            DottedGrid()
-                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-            LiveCanvas(live: engine.live, hue: hue, lineWidth: 6)
-                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+            RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Theme.panel)
+            LiveCanvas(live: engine.live, hue: hue, lineWidth: 5)
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
 
             if let d = model.drawn, !engine.drawing {
-                GlyphView(drawing: d, hue: hue, lineWidth: 6, glow: 1)
+                GlyphView(drawing: d, hue: hue, lineWidth: 5)
                     .padding(26)
-                    .scaleEffect(celebrate ? 1 : 0.6)
-                    .opacity(celebrate ? 1 : 0)
                     .transition(.opacity)
             }
-
-            RoundedRectangle(cornerRadius: 22, style: .continuous)
-                .strokeBorder(engine.drawing ? AnyShapeStyle(Theme.gradient(hue)) : AnyShapeStyle(Theme.hairline),
-                              lineWidth: engine.drawing ? 2.5 : 1)
         }
         .aspectRatio(CGFloat(Ink.trackpadAspect), contentMode: .fit)
-        .shadow(color: Theme.accent(hue).opacity(engine.drawing || model.drawn != nil ? 0.35 : 0), radius: 26)
         .animation(.easeOut(duration: 0.2), value: engine.drawing)
         .accessibilityLabel("Practice drawing area")
     }
@@ -300,40 +262,31 @@ private struct TryItPage: View {
         if !engine.trackpadAvailable {
             HStack(spacing: 10) {
                 Image(systemName: "hand.point.up.left")
-                    .foregroundStyle(Color(red: 1.0, green: 0.74, blue: 0.30))
+                    .foregroundStyle(Color.orange)
                 Text("No trackpad found right now. Sigil works with a Mac’s built-in trackpad or a Magic Trackpad — you can carry on and set up your gestures anyway.")
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.secondary)
+                    .font(.caption)
+                    .foregroundStyle(Color.secondary)
             }
             .frame(maxWidth: 480)
         } else if model.drawn != nil && !engine.drawing {
-            HStack(spacing: 12) {
-                Image(systemName: "checkmark.circle.fill")
-                    .font(.system(size: 22))
-                    .foregroundStyle(Theme.accent(hue))
-                    .scaleEffect(celebrate ? 1 : 0.3)
+            HStack(spacing: 10) {
+                Image(systemName: "checkmark")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(Color.accentColor)
                 Text("That’s all there is to it.")
-                    .font(Theme.rounded(20, .semibold))
+                    .font(.headline)
                 Button("Try again") {
-                    withAnimation(Theme.spring) { model.drawn = nil; celebrate = false }
+                    withAnimation(Theme.spring) { model.drawn = nil }
                 }
                 .buttonStyle(.plain)
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(Theme.secondary)
+                .font(.subheadline)
+                .foregroundStyle(Color.secondary)
             }
             .transition(.opacity)
         } else {
-            HStack(spacing: 8) {
-                Text("Hold")
-                Text(trigger.symbol)
-                    .font(.system(size: 14, weight: .bold, design: .rounded))
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.white.opacity(0.14)))
-                Text("and draw anything on your trackpad")
-            }
-            .font(.system(size: 15, weight: .medium))
-            .foregroundStyle(Color.white.opacity(0.85))
+            Text("Hold \(trigger.symbol) and draw anything on your trackpad.")
+                .font(.body)
+                .foregroundStyle(Color.secondary)
         }
     }
 }
@@ -350,10 +303,10 @@ private struct StarterPage: View {
         VStack(spacing: 14) {
             VStack(spacing: 6) {
                 Text("Pick a starter set")
-                    .font(Theme.rounded(30))
+                    .font(.title.weight(.bold))
                 Text("Add a few ready-made gestures now. You can add your own shapes later.")
-                    .font(.system(size: 13))
-                    .foregroundStyle(Theme.secondary)
+                    .font(.body)
+                    .foregroundStyle(Color.secondary)
             }
             ScrollView {
                 LazyVGrid(columns: columns, spacing: 12) {
@@ -394,18 +347,11 @@ private struct StarterCard: View {
             TemplateCardBody(template: template)
                 .padding(10)
                 .background(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .fill(on ? Theme.accentSoft(template.hue) : Theme.panel)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .strokeBorder(on ? Theme.accent(template.hue).opacity(0.8)
-                                         : (hovering ? Color.white.opacity(0.25) : Theme.hairline),
-                                      lineWidth: on ? 1.5 : 1)
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(on ? Color.accentColor.opacity(0.14) : (hovering && !alreadyAdded ? Theme.panelRaised : Theme.panel))
                 )
                 .overlay(alignment: .topTrailing) { badge }
                 .opacity(alreadyAdded ? 0.55 : 1)
-                .scaleEffect(hovering && !alreadyAdded ? 1.02 : 1)
         }
         .buttonStyle(.plain)
         .disabled(alreadyAdded)
@@ -420,27 +366,14 @@ private struct StarterCard: View {
     private var badge: some View {
         if alreadyAdded {
             Text("Added")
-                .font(.system(size: 10, weight: .semibold))
-                .padding(.horizontal, 6)
-                .padding(.vertical, 2)
-                .background(Capsule().fill(Color.white.opacity(0.12)))
+                .font(.caption)
+                .foregroundStyle(Color.secondary)
                 .padding(8)
-        } else {
-            ZStack {
-                Circle()
-                    .fill(on ? Theme.accent(template.hue) : Color.black.opacity(0.5))
-                    .frame(width: 20, height: 20)
-                Circle()
-                    .strokeBorder(on ? Color.clear : Color.white.opacity(0.3), lineWidth: 1)
-                    .frame(width: 20, height: 20)
-                if on {
-                    Image(systemName: "checkmark")
-                        .font(.system(size: 10, weight: .heavy))
-                        .foregroundStyle(Color.black.opacity(0.85))
-                        .transition(.scale.combined(with: .opacity))
-                }
-            }
-            .padding(8)
+        } else if on {
+            Image(systemName: "checkmark")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Color.accentColor)
+                .padding(8)
         }
     }
 }

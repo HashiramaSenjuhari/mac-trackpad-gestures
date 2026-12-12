@@ -222,42 +222,16 @@ struct ContentView: View {
     }
 }
 
-// MARK: - Power pill
+// MARK: - Power toggle
 
 struct PowerPill: View {
     @AppStorage("enabled") private var enabled: Bool = true
-    @State private var hovering = false
-
-    private var tint: Color {
-        enabled ? Color(red: 0.35, green: 0.85, blue: 0.55) : Color.white.opacity(0.45)
-    }
 
     var body: some View {
-        Button {
-            withAnimation(Theme.spring) { enabled.toggle() }
-        } label: {
-            HStack(spacing: 7) {
-                Circle()
-                    .fill(tint)
-                    .frame(width: 8, height: 8)
-                    .shadow(color: tint.opacity(enabled ? 0.9 : 0), radius: 4)
-                Text(enabled ? "Active" : "Paused")
-                    .font(.system(size: 12, weight: .semibold, design: .rounded))
-                    .foregroundStyle(Color.white.opacity(0.9))
-                    .frame(minWidth: 42, alignment: .leading)
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 5)
-            .background(Capsule().fill(enabled ? tint.opacity(hovering ? 0.26 : 0.16)
-                                               : Color.white.opacity(hovering ? 0.14 : 0.08)))
-            .overlay(Capsule().strokeBorder(enabled ? tint.opacity(0.4) : Theme.hairline, lineWidth: 1))
-        }
-        .buttonStyle(.plain)
-        .onHover { hovering = $0 }
-        .help(enabled ? "Gestures are on — click to pause" : "Gestures are paused — click to resume")
-        .accessibilityLabel("Gestures")
-        .accessibilityValue(enabled ? "Active" : "Paused")
-        .accessibilityAddTraits(.isButton)
+        Toggle("Gestures On", isOn: $enabled)
+            .toggleStyle(.switch)
+            .controlSize(.small)
+            .help(enabled ? "Gestures are on — switch off to pause" : "Gestures are paused — switch on to resume")
     }
 }
 
@@ -287,8 +261,6 @@ struct SidebarView: View {
             }
         }
         .listStyle(.sidebar)
-        .scrollContentBackground(.hidden)
-        .background(Theme.sidebar)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             StatusCard()
         }
@@ -297,9 +269,8 @@ struct SidebarView: View {
     private func row(_ title: String, symbol: String, count: Int?) -> some View {
         HStack(spacing: 9) {
             Image(systemName: symbol)
-                .font(.system(size: 13, weight: .medium))
                 .frame(width: 18)
-            Text(title).font(.system(size: 13))
+            Text(title)
             Spacer(minLength: 4)
             countText(count)
         }
@@ -317,7 +288,7 @@ struct SidebarView: View {
                 }
             }
             .frame(width: 18, height: 18)
-            Text(appName(bundleID: bundleID)).font(.system(size: 13)).lineLimit(1)
+            Text(appName(bundleID: bundleID)).lineLimit(1)
             Spacer(minLength: 4)
             countText(n)
         }
@@ -328,7 +299,7 @@ struct SidebarView: View {
     private func countText(_ n: Int?) -> some View {
         if let n = n {
             Text("\(n)")
-                .font(.system(size: 11, weight: .medium))
+                .font(.caption)
                 .monospacedDigit()
                 .foregroundStyle(Theme.tertiary)
         }
@@ -344,9 +315,9 @@ struct StatusCard: View {
     @AppStorage("trigger") private var triggerRaw: String = TriggerKey.option.rawValue
 
     private var statusColor: Color {
-        if !engine.trackpadAvailable { return Color(red: 1.0, green: 0.45, blue: 0.40) }
-        if !enabled { return Color.white.opacity(0.35) }
-        return Color(red: 0.35, green: 0.85, blue: 0.55)
+        if !engine.trackpadAvailable { return Color.red }
+        if !enabled { return Theme.tertiary }
+        return Color.green
     }
 
     private var statusTitle: String {
@@ -362,32 +333,29 @@ struct StatusCard: View {
     }
 
     var body: some View {
-        VStack(spacing: 10) {
-            HStack(spacing: 10) {
-                PulsingDot(color: statusColor, pulsing: enabled && engine.trackpadAvailable)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(statusTitle)
-                        .font(.system(size: 13, weight: .semibold))
-                    Text(statusDetail)
-                        .font(.system(size: 11))
-                        .foregroundStyle(Theme.secondary)
-                }
-                Spacer()
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(statusColor)
+                    .frame(width: 7, height: 7)
+                Text(statusTitle)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.primary)
+                Text(statusDetail)
+                    .font(.caption)
+                    .foregroundStyle(Theme.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                Spacer(minLength: 0)
             }
-            Divider().overlay(Theme.hairline)
-            Toggle("Gestures On", isOn: $enabled)
-                .toggleStyle(.switch)
-                .controlSize(.small)
-                .help("Turn gesture recognition on or off")
             Toggle("Practice", isOn: $practice)
                 .toggleStyle(.switch)
                 .controlSize(.small)
                 .help("Recognise and show gestures without running their actions")
         }
-        .font(.system(size: 12))
-        .padding(12)
-        .sigilCard(radius: 14, fill: Theme.panel)
-        .padding(10)
+        .font(.subheadline)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
         .animation(Theme.spring, value: enabled)
     }
 }
@@ -410,37 +378,23 @@ struct SquiggleShape: Shape {
 
 struct EmptyStateView: View {
     var onNew: () -> Void
-    @State private var progress: CGFloat = 0.02
 
     var body: some View {
-        VStack(spacing: 22) {
+        VStack(spacing: 20) {
             ZStack {
-                RoundedRectangle(cornerRadius: 26, style: .continuous)
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .fill(Theme.panel)
-                RoundedRectangle(cornerRadius: 26, style: .continuous)
-                    .strokeBorder(Theme.hairline, lineWidth: 1)
-                DottedGrid()
-                    .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
                 SquiggleShape()
-                    .trim(from: 0, to: progress)
-                    .stroke(Theme.accent(0.58), style: StrokeStyle(lineWidth: 12, lineCap: .round, lineJoin: .round))
-                    .blur(radius: 12)
-                    .opacity(0.8)
-                SquiggleShape()
-                    .trim(from: 0, to: progress)
-                    .stroke(Theme.gradient(0.58), style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
-                SquiggleShape()
-                    .trim(from: 0, to: progress)
-                    .stroke(Color.white.opacity(0.5), style: StrokeStyle(lineWidth: 1.2, lineCap: .round, lineJoin: .round))
+                    .stroke(Color.accentColor, style: StrokeStyle(lineWidth: 5, lineCap: .round, lineJoin: .round))
+                    .padding(20)
             }
-            .frame(width: 320, height: 200)
-            .shadow(color: Theme.accent(0.58).opacity(0.12), radius: 30)
+            .frame(width: 280, height: 170)
 
             VStack(spacing: 6) {
                 Text("Draw it. Run it.")
-                    .font(Theme.rounded(30))
+                    .font(.title.weight(.semibold))
                 Text("Hold a key, sketch a shape on your trackpad, and Sigil runs the action you picked.")
-                    .font(.system(size: 14))
+                    .font(.body)
                     .foregroundStyle(Theme.secondary)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: 380)
@@ -449,15 +403,10 @@ struct EmptyStateView: View {
             Button(action: onNew) {
                 Label("New Gesture", systemImage: "plus")
             }
-            .buttonStyle(SigilButtonStyle(prominent: true, tint: Theme.accent(0.58)))
+            .buttonStyle(.borderedProminent)
             .keyboardShortcut(.defaultAction)
             .help("Draw your first gesture (⌘N)")
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .onAppear {
-            withAnimation(.easeInOut(duration: 2.4).repeatForever(autoreverses: true)) {
-                progress = 1
-            }
-        }
     }
 }

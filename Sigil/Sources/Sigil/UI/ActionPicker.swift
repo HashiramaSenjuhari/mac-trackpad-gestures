@@ -63,10 +63,10 @@ struct ActionPickerSheet: View {
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Choose an Action")
-                    .font(Theme.rounded(24))
+                    .font(.title2.weight(.semibold))
                 Text("Pick one from the list. Some actions need one more detail.")
-                    .font(.system(size: 13))
-                    .foregroundStyle(Theme.secondary)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.secondary)
             }
             ActionPicker(action: $draft, hue: hue)
                 .frame(height: 440)
@@ -79,7 +79,7 @@ struct ActionPickerSheet: View {
                     action = draft
                     dismiss()
                 }
-                .buttonStyle(SigilButtonStyle(prominent: true, tint: Theme.accent(hue)))
+                .buttonStyle(SigilButtonStyle(prominent: true))
                 .keyboardShortcut(.defaultAction)
                 .disabled(!canChoose)
             }
@@ -142,7 +142,7 @@ struct ActionPicker: View {
                 .foregroundStyle(Theme.secondary)
             TextField("Search actions", text: $search)
                 .textFieldStyle(.plain)
-                .font(.system(size: 14))
+                .font(.body)
                 .onChange(of: search) { _, _ in
                     if configuring != nil { configuring = nil }
                 }
@@ -159,7 +159,7 @@ struct ActionPicker: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 9)
-        .sigilCard(radius: 11, fill: Theme.panel)
+        .sigilCard(radius: 8, fill: Theme.panel)
     }
 
     // MARK: Categories
@@ -194,12 +194,12 @@ struct ActionPicker: View {
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(Theme.accent(hue))
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.subheadline)
                     .help("Back to the list of actions")
                     Spacer()
                     Label(c.title, systemImage: c.symbol)
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(Theme.secondary)
+                        .font(.subheadline)
+                        .foregroundStyle(Color.secondary)
                 }
                 configurator(c)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -209,12 +209,12 @@ struct ActionPicker: View {
             ScrollView {
                 if visibleEntries.isEmpty {
                     Text("No actions match “\(search)”")
-                        .font(.system(size: 13))
-                        .foregroundStyle(Theme.secondary)
+                        .font(.body)
+                        .foregroundStyle(Color.secondary)
                         .frame(maxWidth: .infinity)
                         .padding(.top, 40)
                 } else {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 10)], spacing: 10) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 160), spacing: 8)], spacing: 8) {
                         ForEach(visibleEntries) { e in
                             ActionTile(entry: e, selected: selectedID == e.id, hue: hue) {
                                 choose(e)
@@ -275,20 +275,22 @@ struct CategoryRow: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 9) {
+            HStack(spacing: 8) {
                 Image(systemName: symbol)
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.body)
                     .frame(width: 20)
-                    .foregroundStyle(selected ? Theme.accent(hue) : Theme.secondary)
+                    .foregroundStyle(Color.secondary)
                 Text(title)
-                    .font(.system(size: 13, weight: selected ? .semibold : .regular))
+                    .font(.body)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
                 Spacer()
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 8)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 6)
             .background(
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .fill(selected ? Theme.accentSoft(hue) : Color.white.opacity(hovering ? 0.05 : 0))
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(selected ? Theme.panelRaised : (hovering ? Theme.panel : Color.clear))
             )
             .contentShape(Rectangle())
         }
@@ -306,62 +308,52 @@ struct ActionTile: View {
     let action: () -> Void
     @State private var hovering = false
 
+    private var fill: Color {
+        if selected { return Color.accentColor.opacity(0.14) }
+        return hovering ? Theme.panelRaised : Theme.panel
+    }
+
     var body: some View {
         Button(action: action) {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .top) {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 9, style: .continuous)
-                            .fill(selected ? Theme.accent(hue).opacity(0.25) : Color.white.opacity(0.07))
-                        Image(systemName: entry.symbol)
-                            .font(.system(size: 15, weight: .medium))
-                            .foregroundStyle(selected ? Theme.accent(hue) : Color.white.opacity(0.85))
-                    }
-                    .frame(width: 34, height: 34)
+                    Image(systemName: entry.symbol)
+                        .font(.title3)
+                        .foregroundStyle(Color.secondary)
+                        .frame(height: 24)
                     Spacer(minLength: 0)
+                    if entry.needsAccessibility {
+                        Image(systemName: "hand.raised")
+                            .font(.caption)
+                            .foregroundStyle(Color.secondary)
+                            .help("Needs Accessibility access to press keys")
+                    }
                     if selected {
-                        Image(systemName: "checkmark.circle.fill")
-                            .foregroundStyle(Theme.accent(hue))
-                            .transition(.scale.combined(with: .opacity))
+                        Image(systemName: "checkmark")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(Color.accentColor)
                     }
                 }
+                Spacer(minLength: 0)
                 Text(entry.title)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.body)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
                 Text(entry.subtitle)
-                    .font(.system(size: 11))
-                    .foregroundStyle(Theme.secondary)
+                    .font(.caption)
+                    .foregroundStyle(Color.secondary)
                     .lineLimit(1)
-                if entry.needsAccessibility {
-                    HStack(spacing: 3) {
-                        Image(systemName: "hand.raised.fill")
-                        Text("Accessibility")
-                    }
-                    .font(.system(size: 9.5, weight: .semibold))
-                    .foregroundStyle(Color(red: 1.0, green: 0.74, blue: 0.30))
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(Capsule().fill(Color(red: 1.0, green: 0.74, blue: 0.30).opacity(0.14)))
-                    .help("Needs Accessibility access to press keys")
-                }
             }
-            .padding(11)
-            .frame(maxWidth: .infinity, minHeight: 112, alignment: .topLeading)
+            .padding(10)
+            .frame(maxWidth: .infinity, minHeight: 96, alignment: .topLeading)
             .background(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(selected ? Theme.accent(hue).opacity(0.10) : (hovering ? Theme.panelRaised : Theme.panel))
+                RoundedRectangle(cornerRadius: 8, style: .continuous).fill(fill)
             )
-            .overlay(
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .strokeBorder(selected ? Theme.accent(hue).opacity(0.7) : Theme.hairline, lineWidth: selected ? 1.5 : 1)
-            )
-            .scaleEffect(hovering ? 1.015 : 1)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
-        .animation(.easeOut(duration: 0.14), value: hovering)
-        .animation(Theme.spring, value: selected)
+        .animation(.easeOut(duration: 0.12), value: hovering)
         .accessibilityLabel("\(entry.title), \(entry.subtitle)")
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
@@ -421,13 +413,13 @@ struct AppChooser: View {
     var body: some View {
         VStack(spacing: 8) {
             HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass").foregroundStyle(Theme.secondary)
+                Image(systemName: "magnifyingglass").foregroundStyle(Color.secondary)
                 TextField(mode == .open ? "Search installed apps" : "Search apps", text: $query)
                     .textFieldStyle(.plain)
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
-            .sigilCard(radius: 9, fill: Theme.panelRaised)
+            .sigilCard(radius: 8, fill: Theme.panel)
 
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 2, pinnedViews: []) {
@@ -443,14 +435,14 @@ struct AppChooser: View {
                         HStack { Spacer(); ProgressView().controlSize(.small); Spacer() }.padding(.top, 16)
                     } else if runningRows.isEmpty && installedRows.isEmpty {
                         Text("No apps found")
-                            .font(.system(size: 12))
-                            .foregroundStyle(Theme.secondary)
+                            .font(.subheadline)
+                            .foregroundStyle(Color.secondary)
                             .frame(maxWidth: .infinity)
                             .padding(.top, 20)
                     }
                 }
             }
-            .sigilCard(radius: 12, fill: Theme.panel)
+            .sigilCard(radius: 10, fill: Theme.panel)
         }
         .onAppear { running = InstalledApps.running() }
         .task {
@@ -463,10 +455,9 @@ struct AppChooser: View {
     }
 
     private func listHeader(_ t: String) -> some View {
-        Text(t.uppercased())
-            .font(.system(size: 10, weight: .semibold))
-            .tracking(0.8)
-            .foregroundStyle(Theme.tertiary)
+        Text(t)
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(Color.secondary)
             .padding(.horizontal, 12)
             .padding(.top, 8)
             .padding(.bottom, 2)
@@ -491,23 +482,23 @@ struct AppRow: View {
                     .resizable()
                     .frame(width: 28, height: 28)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(app.name).font(.system(size: 13, weight: .medium))
+                    Text(app.name).font(.body)
                     Text((app.path as NSString).abbreviatingWithTildeInPath)
-                        .font(.system(size: 10))
-                        .foregroundStyle(Theme.tertiary)
+                        .font(.caption)
+                        .foregroundStyle(Color.secondary)
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
                 Spacer()
                 if selected {
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.accent(hue))
+                    Image(systemName: "checkmark").font(.caption.weight(.semibold)).foregroundStyle(Color.accentColor)
                 }
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
             .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(selected ? Theme.accentSoft(hue) : Color.white.opacity(hovering ? 0.06 : 0))
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(selected ? Color.accentColor.opacity(0.14) : (hovering ? Theme.panelRaised : Color.clear))
             )
             .contentShape(Rectangle())
         }
@@ -530,33 +521,32 @@ struct URLConfigurator: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Website address")
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(Theme.secondary)
+                .font(.headline)
             TextField("https://example.com", text: $text)
                 .textFieldStyle(.plain)
-                .font(.system(size: 15))
-                .padding(.horizontal, 12)
-                .padding(.vertical, 10)
-                .sigilCard(radius: 11, fill: Theme.panelRaised)
+                .font(.body)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 8)
+                .sigilCard(radius: 8, fill: Theme.panelRaised)
                 .onSubmit { apply() }
                 .onChange(of: text) { _, _ in apply() }
             if text.trimmingCharacters(in: .whitespaces).isEmpty {
                 Text("Only http and https links are allowed.")
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.tertiary)
+                    .font(.caption)
+                    .foregroundStyle(Color.secondary)
             } else if let u = parsed {
-                Label("Opens \(u.host ?? u.absoluteString)", systemImage: "checkmark.circle.fill")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(Theme.brandLight)
+                Label("Opens \(u.host ?? u.absoluteString)", systemImage: "checkmark")
+                    .font(.caption)
+                    .foregroundStyle(Color.secondary)
             } else {
-                Label("That doesn’t look like a valid web address.", systemImage: "exclamationmark.triangle.fill")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(Color(red: 1.0, green: 0.74, blue: 0.30))
+                Label("That doesn’t look like a valid web address.", systemImage: "exclamationmark.triangle")
+                    .font(.caption)
+                    .foregroundStyle(Color.orange)
             }
             Spacer()
         }
         .padding(16)
-        .sigilCard(radius: 14)
+        .sigilCard(radius: 10)
         .onAppear {
             if case .openURL(let s) = action { text = s }
         }
@@ -587,30 +577,30 @@ struct FileConfigurator: View {
                     .resizable()
                     .frame(width: 56, height: 56)
                 Text((p as NSString).lastPathComponent)
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.headline)
                 Text((p as NSString).abbreviatingWithTildeInPath)
-                    .font(.system(size: 11))
-                    .foregroundStyle(Theme.secondary)
+                    .font(.caption)
+                    .foregroundStyle(Color.secondary)
                     .lineLimit(2)
                     .truncationMode(.middle)
                     .multilineTextAlignment(.center)
             } else {
                 Image(systemName: "doc.badge.plus")
-                    .font(.system(size: 40, weight: .light))
-                    .foregroundStyle(Theme.secondary)
+                    .font(.system(size: 36, weight: .light))
+                    .foregroundStyle(Color.secondary)
                 Text("Pick a file or folder to open")
-                    .font(.system(size: 13))
-                    .foregroundStyle(Theme.secondary)
+                    .font(.body)
+                    .foregroundStyle(Color.secondary)
             }
             Button(currentPath == nil ? "Choose File or Folder…" : "Choose Another…") {
                 choose()
             }
-            .buttonStyle(SigilButtonStyle(prominent: currentPath == nil, tint: Theme.accent(hue)))
+            .buttonStyle(SigilButtonStyle(prominent: currentPath == nil))
             Spacer()
         }
         .padding(16)
         .frame(maxWidth: .infinity)
-        .sigilCard(radius: 14)
+        .sigilCard(radius: 10)
     }
 
     private func choose() {
@@ -650,13 +640,13 @@ struct ShortcutConfigurator: View {
     var body: some View {
         VStack(spacing: 8) {
             HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass").foregroundStyle(Theme.secondary)
+                Image(systemName: "magnifyingglass").foregroundStyle(Color.secondary)
                 TextField("Search your shortcuts", text: $query)
                     .textFieldStyle(.plain)
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
-            .sigilCard(radius: 9, fill: Theme.panelRaised)
+            .sigilCard(radius: 8, fill: Theme.panel)
 
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 2) {
@@ -667,24 +657,24 @@ struct ShortcutConfigurator: View {
                         HStack { Spacer(); ProgressView().controlSize(.small); Spacer() }.padding(.top, 16)
                     } else if names.isEmpty {
                         Text("No shortcuts found. Type the name of one below.")
-                            .font(.system(size: 12))
-                            .foregroundStyle(Theme.secondary)
+                            .font(.subheadline)
+                            .foregroundStyle(Color.secondary)
                             .frame(maxWidth: .infinity)
                             .padding(.top, 20)
                     }
                 }
             }
-            .sigilCard(radius: 12, fill: Theme.panel)
+            .sigilCard(radius: 10, fill: Theme.panel)
 
             HStack(spacing: 8) {
                 Text("Or type its name")
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.secondary)
+                    .font(.subheadline)
+                    .foregroundStyle(Color.secondary)
                 TextField("Shortcut name", text: $manual)
                     .textFieldStyle(.plain)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
-                    .sigilCard(radius: 8, fill: Theme.panelRaised)
+                    .sigilCard(radius: 8, fill: Theme.panel)
                     .onChange(of: manual) { _, v in
                         let t = v.trimmingCharacters(in: .whitespacesAndNewlines)
                         action = GestureAction.shortcut(name: t)   // empty → incomplete, can't be saved
@@ -710,17 +700,17 @@ struct ShortcutConfigurator: View {
         } label: {
             HStack(spacing: 10) {
                 Image(systemName: "square.2.layers.3d")
-                    .foregroundStyle(Theme.accent(hue))
+                    .foregroundStyle(Color.secondary)
                     .frame(width: 22)
-                Text(n).font(.system(size: 13, weight: .medium))
+                Text(n).font(.body)
                 Spacer()
-                if sel { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.accent(hue)) }
+                if sel { Image(systemName: "checkmark").font(.caption.weight(.semibold)).foregroundStyle(Color.accentColor) }
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
             .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(sel ? Theme.accentSoft(hue) : Color.clear)
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(sel ? Color.accentColor.opacity(0.14) : Color.clear)
             )
             .contentShape(Rectangle())
         }
@@ -815,25 +805,19 @@ struct KeyConfigurator: View {
             } label: {
                 VStack(spacing: 6) {
                     Text(capture.capturing ? "Press your shortcut…" : (display ?? "Click to record"))
-                        .font(Theme.rounded(capture.capturing || display == nil ? 20 : 34))
-                        .foregroundStyle(display == nil && !capture.capturing ? Theme.secondary : Color.white)
+                        .font(capture.capturing || display == nil ? .title3 : .largeTitle)
+                        .foregroundStyle(display == nil && !capture.capturing ? Color.secondary : Color.primary)
                     if capture.capturing {
                         Text("Esc to cancel")
-                            .font(.system(size: 11))
-                            .foregroundStyle(Theme.secondary)
+                            .font(.caption)
+                            .foregroundStyle(Color.secondary)
                     }
                 }
-                .frame(maxWidth: 360, minHeight: 100)
+                .frame(maxWidth: 360, minHeight: 88)
                 .background(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .fill(capture.capturing ? Theme.accent(hue).opacity(0.12) : Theme.panelRaised)
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(capture.capturing ? Color.accentColor.opacity(0.14) : Theme.panelRaised)
                 )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .strokeBorder(capture.capturing ? Theme.accent(hue) : Theme.hairline,
-                                      lineWidth: capture.capturing ? 2 : 1)
-                )
-                .shadow(color: Theme.accent(hue).opacity(capture.capturing ? 0.35 : 0), radius: 16)
             }
             .buttonStyle(.plain)
             .help("Click, then press the keys to send")
@@ -841,19 +825,19 @@ struct KeyConfigurator: View {
 
             if let h = capture.hint {
                 Text(h)
-                    .font(.system(size: 12))
-                    .foregroundStyle(Color(red: 1.0, green: 0.74, blue: 0.30))
+                    .font(.caption)
+                    .foregroundStyle(Color.orange)
             } else {
                 Text("Sigil will press these keys in the front app when the gesture is drawn.")
-                    .font(.system(size: 12))
-                    .foregroundStyle(Theme.tertiary)
+                    .font(.caption)
+                    .foregroundStyle(Color.secondary)
                     .multilineTextAlignment(.center)
             }
             Spacer()
         }
         .padding(16)
         .frame(maxWidth: .infinity)
-        .sigilCard(radius: 14)
+        .sigilCard(radius: 10)
         .animation(Theme.spring, value: capture.capturing)
         .onAppear {
             capture.onKey = { code, mods, text in

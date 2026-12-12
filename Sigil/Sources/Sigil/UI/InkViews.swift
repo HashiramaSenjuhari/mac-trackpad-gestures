@@ -54,7 +54,7 @@ struct InkCanvas: View {
     var showPenTip: Bool = false
     var lineWidth: CGFloat = 5
     /// Glow strength multiplier; 0 disables the blur pass.
-    var glow: CGFloat = 1
+    var glow: CGFloat = 1   // neutral (black) halo strength; 0 = none
     var inset: CGFloat = 0
     var opacity: Double = 1
 
@@ -81,61 +81,47 @@ struct InkCanvas: View {
         }
 
         let base = Theme.accent(hue)
-        let deep = Theme.accentDeep(hue)
         let style = StrokeStyle(lineWidth: lineWidth, lineCap: .round, lineJoin: .round)
 
-        // Finger halos
+        // Fingers: a quiet ring where each finger rests (like a touch indicator).
         for f in fingers {
             let c = CGPoint(x: rect.minX + CGFloat(f.x) * rect.width,
                             y: rect.minY + CGFloat(1.0 - f.y) * rect.height)
-            let r: CGFloat = 22
-            let area = CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)
-            context.fill(Path(ellipseIn: area),
-                         with: .radialGradient(Gradient(colors: [base.opacity(0.32), base.opacity(0.0)]),
-                                               center: c, startRadius: 0, endRadius: r))
-            context.stroke(Path(ellipseIn: area.insetBy(dx: 5, dy: 5)),
-                           with: .color(base.opacity(0.45)), lineWidth: 1)
+            let r: CGFloat = 12
+            context.stroke(Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)),
+                           with: .color(Color.primary.opacity(0.25)), lineWidth: 1)
         }
 
-        // Glow pass
+        // Glow: a soft NEUTRAL halo (black, blurred, low opacity) — never coloured.
+        // Reads as gentle depth on light backgrounds, a quiet lift on dark ones, and
+        // keeps ink legible over any screen content. `glow` scales its strength.
         if glow > 0 {
-            var glowCtx = context
-            glowCtx.addFilter(.blur(radius: max(2, lineWidth * 1.8 * glow)))
-            glowCtx.opacity = min(1, 0.85 * Double(glow) + 0.15) * opacity
-            let glowStyle = StrokeStyle(lineWidth: lineWidth * 2.0, lineCap: .round, lineJoin: .round)
-            for p in paths { glowCtx.stroke(p, with: .color(base), style: glowStyle) }
+            var halo = context
+            halo.addFilter(.blur(radius: max(1.5, lineWidth * 1.1 * glow)))
+            halo.opacity = min(0.6, 0.38 * Double(glow)) * opacity
+            let haloStyle = StrokeStyle(lineWidth: lineWidth * (1.4 + 0.6 * glow), lineCap: .round, lineJoin: .round)
+            for p in paths { halo.stroke(p, with: .color(Color.black), style: haloStyle) }
             for d in dots {
-                let a = CGRect(x: d.x - lineWidth, y: d.y - lineWidth, width: lineWidth * 2, height: lineWidth * 2)
-                glowCtx.fill(Path(ellipseIn: a), with: .color(base))
+                let r = lineWidth * 1.2
+                halo.fill(Path(ellipseIn: CGRect(x: d.x - r, y: d.y - r, width: r * 2, height: r * 2)), with: .color(Color.black))
             }
         }
 
+        // Ink: one solid stroke in the accent colour — like Notes or Freeform.
         var core = context
         core.opacity = opacity
-        let shading = GraphicsContext.Shading.linearGradient(
-            Gradient(colors: [base, deep]),
-            startPoint: CGPoint(x: rect.minX, y: rect.minY),
-            endPoint: CGPoint(x: rect.maxX, y: rect.maxY))
-        for p in paths { core.stroke(p, with: shading, style: style) }
+        for p in paths { core.stroke(p, with: .color(base), style: style) }
         for d in dots {
             let a = CGRect(x: d.x - lineWidth / 2, y: d.y - lineWidth / 2, width: lineWidth, height: lineWidth)
-            core.fill(Path(ellipseIn: a), with: shading)
+            core.fill(Path(ellipseIn: a), with: .color(base))
         }
 
-        // Thin highlight
-        let hi = StrokeStyle(lineWidth: max(0.8, lineWidth * 0.28), lineCap: .round, lineJoin: .round)
-        for p in paths { core.stroke(p, with: .color(Color.white.opacity(0.55)), style: hi) }
-
-        // Pen tip
+        // Pen tip: a small solid dot.
         if showPenTip, let last = ink.last {
             let t = InkGeometry.point(last, in: rect)
-            let r = lineWidth * 1.3
-            var tipGlow = context
-            tipGlow.addFilter(.blur(radius: r * 1.4))
-            tipGlow.fill(Path(ellipseIn: CGRect(x: t.x - r * 1.6, y: t.y - r * 1.6, width: r * 3.2, height: r * 3.2)),
-                         with: .color(base))
+            let r = lineWidth * 0.9
             context.fill(Path(ellipseIn: CGRect(x: t.x - r, y: t.y - r, width: r * 2, height: r * 2)),
-                         with: .color(Color.white))
+                         with: .color(base))
         }
     }
 }
@@ -146,7 +132,7 @@ struct GlyphView: View {
     var drawing: Drawing
     var hue: Double = Theme.defaultHue
     var lineWidth: CGFloat = 3
-    var glow: CGFloat = 0.5
+    var glow: CGFloat = 0.8
     var opacity: Double = 1
 
     var body: some View {
@@ -162,13 +148,16 @@ struct LiveCanvas: View {
     var hue: Double = Theme.defaultHue
     var lineWidth: CGFloat = 5
     var showFingers: Bool = true
+    /// Adds a soft neutral under-stroke so ink reads over any screen content.
+    var legible: Bool = false
 
     var body: some View {
         InkCanvas(ink: live.ink,
                   hue: hue,
                   fingers: showFingers ? live.fingers : [],
                   showPenTip: !live.fingers.isEmpty && !live.ink.isEmpty,
-                  lineWidth: lineWidth)
+                  lineWidth: lineWidth,
+                  glow: legible ? 1.6 : 1)
     }
 }
 
@@ -199,20 +188,10 @@ struct InkOverlayView: View {
             let h = min(geo.size.height * 0.6, geo.size.width * 0.9 / CGFloat(Ink.trackpadAspect))
             let w = h * CGFloat(Ink.trackpadAspect)
             ZStack {
-                RadialGradient(colors: [Color.black.opacity(0.0), Color.black.opacity(0.55)],
-                               center: .center, startRadius: min(geo.size.width, geo.size.height) * 0.25,
-                               endRadius: max(geo.size.width, geo.size.height) * 0.75)
+                // Just the ink on top of whatever is on screen — no vignette, no frame.
+                LiveCanvas(live: live, hue: hue, lineWidth: 6, showFingers: false, legible: true)
+                    .frame(width: w, height: h)
                     .opacity(visible ? 1 : 0)
-
-                ZStack {
-                    RoundedRectangle(cornerRadius: 28, style: .continuous)
-                        .fill(Color.black.opacity(0.22))
-                    RoundedRectangle(cornerRadius: 28, style: .continuous)
-                        .strokeBorder(Theme.accent(hue).opacity(0.28), lineWidth: 1)
-                    LiveCanvas(live: live, hue: hue, lineWidth: 7)
-                }
-                .frame(width: w, height: h)
-                .opacity(visible ? 1 : 0)
 
                 badge
                     .position(x: geo.size.width / 2, y: geo.size.height / 2 + h / 2 + 48)
@@ -234,7 +213,7 @@ struct InkOverlayView: View {
     private var badge: some View {
         if let r = engine.result {
             ResultBadge(result: r, hue: hue)
-                .transition(.scale(scale: 0.6).combined(with: .opacity))
+                .transition(.opacity)
                 .id(resultKey(r))
         }
     }
@@ -249,17 +228,15 @@ struct ResultBadge: View {
         HStack(spacing: 8) {
             content
         }
-        .font(.system(size: 15, weight: .semibold, design: .rounded))
-        .foregroundStyle(.white)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .background(.ultraThinMaterial, in: Capsule())
-        .overlay(Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: 1))
-        .shadow(color: Color.black.opacity(0.4), radius: 14, y: 6)
-        .scaleEffect(shown ? 1 : 0.5)
+        // Like the system volume/brightness HUD: material, quiet, fades in.
+        .font(.system(size: 15, weight: .medium))
+        .foregroundStyle(Color.primary)
+        .padding(.horizontal, 18)
+        .padding(.vertical, 11)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .opacity(shown ? 1 : 0)
         .onAppear {
-            withAnimation(.spring(response: 0.34, dampingFraction: 0.62)) { shown = true }
+            withAnimation(.easeOut(duration: 0.18)) { shown = true }
         }
     }
 
@@ -270,14 +247,14 @@ struct ResultBadge: View {
             Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.accent(hue))
             Text(name)
             Text("\(Int((confidence * 100).rounded()))%")
-                .foregroundStyle(Color.white.opacity(0.6))
+                .foregroundStyle(Color.secondary)
             if practice {
-                Text("PRACTICE")
-                    .font(.system(size: 10, weight: .bold))
-                    .tracking(0.8)
+                Text("Practice")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Color.secondary)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
-                    .background(Capsule().fill(Color.white.opacity(0.16)))
+                    .background(Capsule().fill(Color.primary.opacity(0.08)))
             }
         case .rejected:
             Image(systemName: "questionmark.circle").foregroundStyle(Color.white.opacity(0.7))
