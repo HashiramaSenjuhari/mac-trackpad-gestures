@@ -147,10 +147,10 @@ struct SettingsView: View {
                     StatusPill(ok: true, okText: "Granted", badText: "")
                 } else {
                     StatusPill(ok: false, okText: "", badText: "Not granted")
-                    Button("Grant Access…") { Permissions.requestAccessibility() }
+                    AccessibilityActions()
                 }
             }
-            Text("Accessibility is only needed for actions that press keyboard shortcuts.")
+            Text("Accessibility is only needed for actions that press keyboard shortcuts. If it shows as on in System Settings but says Not granted here, use “Already on? Fix it”.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         } header: {

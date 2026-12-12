@@ -23,7 +23,13 @@ Accessibility permission.
   with an argument vector (never parsed by a shell): `/usr/bin/shortcuts`
   (`run <name>` / `list` — the shortcut name is a single argv element),
   `/usr/bin/pmset displaysleepnow` (Sleep Display) and Mission Control's own
-  binary with argument `1` (Show Desktop).
+  binary with argument `1` (Show Desktop), and `/usr/bin/tccutil reset
+  Accessibility io.github.hashiramasenjuhari.sigil` — only when the user clicks
+  "Already on? Fix it", and only ever for Sigil's own bundle ID.
+- **Stable signing.** CI signs every build with the same self-signed identity
+  (stored as encrypted repository secrets, imported into a throwaway keychain),
+  so macOS keeps Sigil's Accessibility permission across updates. It does not
+  replace Developer ID + notarization for Gatekeeper.
 - **URL allow-list.** Only `http` and `https` URLs with a host are accepted; other
   schemes (`file:`, `javascript:`, custom handlers) are rejected when saving and
   when loading.

@@ -18,6 +18,10 @@ jobs:
   build:
     runs-on: macos-15
     timeout-minutes: 30
+    env:
+      # A stable self-signed identity keeps the same code-signing requirement across
+      # builds, so macOS keeps Sigil's Accessibility permission after updates.
+      HAS_SIGNING_CERT: ${{ secrets.SIGIL_SIGNING_P12 != '' }}
     defaults:
       run:
         working-directory: Sigil
@@ -35,8 +39,33 @@ jobs:
       - name: Unit tests
         run: swift test
 
+      - name: Import stable signing identity
+        if: env.HAS_SIGNING_CERT == 'true'
+        env:
+          P12_B64: ${{ secrets.SIGIL_SIGNING_P12 }}
+          P12_PASSWORD: ${{ secrets.SIGIL_SIGNING_PASSWORD }}
+        run: |
+          KC="$RUNNER_TEMP/sigil-signing.keychain-db"
+          KCPW="$(uuidgen)"
+          security create-keychain -p "$KCPW" "$KC"
+          security set-keychain-settings -lut 3600 "$KC"
+          security unlock-keychain -p "$KCPW" "$KC"
+          printf '%s' "$P12_B64" | base64 --decode > "$RUNNER_TEMP/sigil.p12"
+          security import "$RUNNER_TEMP/sigil.p12" -k "$KC" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          rm -f "$RUNNER_TEMP/sigil.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KCPW" "$KC" >/dev/null
+          security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
+          HASH="$(security find-certificate -c "Sigil Self-Signed" -Z "$KC" | awk '/SHA-1 hash:/{print $3}')"
+          test -n "$HASH"
+          echo "Signing identity SHA-1: $HASH"
+          echo "SIGN_ID=$HASH" >> "$GITHUB_ENV"
+          echo "SIGN_TIMESTAMP=0" >> "$GITHUB_ENV"
+
       - name: Package (.app + .dmg)
         run: ./scripts/build.sh
+
+      - name: Show designated requirement
+        run: codesign -d -r- dist/Sigil.app 2>&1 | tail -3
 
       - name: Verify signature and DMG
         run: |

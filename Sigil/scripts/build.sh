@@ -81,8 +81,11 @@ iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
 # --- 4. sign the app ------------------------------------------------------------
 ENTITLEMENTS="$ROOT/Resources/Sigil.entitlements"
 if [[ -n "${SIGN_ID:-}" ]]; then
-    say "Signing app with: $SIGN_ID (hardened runtime, timestamp)"
-    codesign --force --options runtime --timestamp \
+    # SIGN_TIMESTAMP=0 for self-signed identities (Apple's timestamp service is for Developer ID).
+    TS_FLAG="--timestamp"
+    if [[ "${SIGN_TIMESTAMP:-1}" == "0" ]]; then TS_FLAG="--timestamp=none"; fi
+    say "Signing app with: $SIGN_ID (hardened runtime, $TS_FLAG)"
+    codesign --force --options runtime "$TS_FLAG" \
         --entitlements "$ENTITLEMENTS" --sign "$SIGN_ID" "$APP"
 else
     say "Signing app ad-hoc (hardened runtime) - set SIGN_ID for distribution"
@@ -102,7 +105,7 @@ hdiutil create -volname "Sigil" -srcfolder "$STAGE" -ov -format UDZO "$DMG" >/de
 
 if [[ -n "${SIGN_ID:-}" ]]; then
     say "Signing DMG"
-    codesign --force --timestamp --sign "$SIGN_ID" "$DMG"
+    codesign --force "$TS_FLAG" --sign "$SIGN_ID" "$DMG"
     codesign --verify --verbose=2 "$DMG"
 fi
 

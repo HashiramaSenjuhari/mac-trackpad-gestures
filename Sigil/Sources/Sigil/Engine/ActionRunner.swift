@@ -10,6 +10,41 @@ enum Permissions {
         let opts = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
         _ = AXIsProcessTrustedWithOptions(opts)
     }
+
+    static func openAccessibilitySettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    /// After an update, System Settings can show Sigil as ON while this build is not
+    /// actually trusted (the switch belongs to the previous build's signature).
+    /// Clears Sigil's own stale entry (`tccutil reset Accessibility <our bundle id>` —
+    /// a fixed system binary with argv, no shell, affects only Sigil), then asks again
+    /// and opens the Accessibility pane so the user can switch the new entry on.
+    static func repairAccessibility(_ done: @escaping (Bool) -> Void) {
+        guard let bundleID = Bundle.main.bundleIdentifier else { done(false); return }
+        DispatchQueue.global(qos: .userInitiated).async {
+            var ok = false
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: "/usr/bin/tccutil")
+            p.arguments = ["reset", "Accessibility", bundleID]
+            p.standardOutput = FileHandle.nullDevice
+            p.standardError = FileHandle.nullDevice
+            do {
+                try p.run()
+                p.waitUntilExit()
+                ok = p.terminationStatus == 0
+            } catch {
+                ok = false
+            }
+            DispatchQueue.main.async {
+                requestAccessibility()
+                openAccessibilitySettings()
+                done(ok)
+            }
+        }
+    }
 }
 
 enum ActionRunner {

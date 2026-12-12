@@ -335,8 +335,7 @@ struct AccessibilityBanner: View {
                             .foregroundStyle(Theme.secondary)
                     }
                     Spacer(minLength: 8)
-                    Button("Grant Access…") { Permissions.requestAccessibility() }
-                        .buttonStyle(SigilButtonStyle(prominent: true))
+                    AccessibilityActions()
                 }
                 .padding(12)
                 .background(
@@ -372,5 +371,43 @@ struct IconTile: View {
                     .fill(color.gradient)
             )
             .accessibilityHidden(true)
+    }
+}
+
+
+// MARK: - Accessibility fix
+
+/// "Grant Access…" plus a fix for the common post-update case where System Settings
+/// shows Sigil as on but macOS no longer trusts this build.
+struct AccessibilityActions: View {
+    @State private var repairing = false
+    @State private var note: String? = nil
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 4) {
+            HStack(spacing: 8) {
+                Button("Already on? Fix it") {
+                    repairing = true
+                    Permissions.repairAccessibility { ok in
+                        repairing = false
+                        note = ok
+                            ? "Reset. Switch Sigil on in the list that just opened."
+                            : "Couldn't reset automatically. In the list, select Sigil, click −, then click Grant Access."
+                    }
+                }
+                .buttonStyle(SigilButtonStyle())
+                .disabled(repairing)
+                .help("If Sigil already shows as on in System Settings after an update, that switch belongs to the older version. This removes it and asks again.")
+                Button("Grant Access…") { Permissions.requestAccessibility() }
+                    .buttonStyle(SigilButtonStyle(prominent: true))
+            }
+            if let note = note {
+                Text(note)
+                    .font(.caption)
+                    .foregroundStyle(Theme.secondary)
+                    .multilineTextAlignment(.trailing)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 }
