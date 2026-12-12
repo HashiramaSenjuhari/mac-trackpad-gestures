@@ -95,7 +95,6 @@ struct GestureDetailView: View {
                 shapeSection(g)
                 whereSection(g)
                 doesSection(g)
-                appearanceSection(g)
                 dangerSection(g)
             }
             .padding(.horizontal, 28)
@@ -362,7 +361,7 @@ struct TestItPanel: View {
     @State private var tick: Int = 0
     @State private var token: Int = 0
 
-    private let green = Color(red: 0.35, green: 0.85, blue: 0.55)
+    private let green = Theme.brandLight   // success uses the single brand colour
 
     var body: some View {
         HStack(spacing: 14) {

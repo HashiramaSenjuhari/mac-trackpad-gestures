@@ -547,7 +547,7 @@ struct URLConfigurator: View {
             } else if let u = parsed {
                 Label("Opens \(u.host ?? u.absoluteString)", systemImage: "checkmark.circle.fill")
                     .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(Color(red: 0.35, green: 0.85, blue: 0.55))
+                    .foregroundStyle(Theme.brandLight)
             } else {
                 Label("That doesn’t look like a valid web address.", systemImage: "exclamationmark.triangle.fill")
                     .font(.system(size: 12, weight: .medium))

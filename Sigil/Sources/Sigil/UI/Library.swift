@@ -404,7 +404,9 @@ struct GestureCard: View {
             VStack(alignment: .leading, spacing: 7) {
                 Text(gesture.name.isEmpty ? "Untitled" : gesture.name)
                     .font(Theme.rounded(16, .semibold))
+                    .foregroundStyle(Theme.text)
                     .lineLimit(1)
+                    .truncationMode(.tail)
                 ActionLine(action: gesture.action, hue: hue)
             }
             HStack {
@@ -626,7 +628,9 @@ struct GestureListRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(gesture.name.isEmpty ? "Untitled" : gesture.name)
                     .font(Theme.rounded(15, .semibold))
+                    .foregroundStyle(Theme.text)
                     .lineLimit(1)
+                    .truncationMode(.tail)
                 Text(usageText(gesture))
                     .font(.system(size: 11))
                     .foregroundStyle(Theme.tertiary)

@@ -378,12 +378,15 @@ struct ActionLine: View {
                 )
             Text(action.title)
                 .font(.system(size: size))
-                .foregroundStyle(Color.white.opacity(0.82))
+                .foregroundStyle(Theme.text.opacity(0.85))
                 .lineLimit(1)
                 .truncationMode(.tail)
+                .frame(minWidth: 0, alignment: .leading)
             Spacer(minLength: 4)
             if let keys = keyDisplay(for: action) {
                 KeycapRow(display: keys, size: size - 3)
+                    .fixedSize()
+                    .layoutPriority(1)
             }
         }
     }
@@ -409,26 +412,63 @@ struct ActionSentence: View {
     }
 
     var body: some View {
+        // Full sentence when there is room; otherwise a two-line layout whose
+        // name and action truncate instead of spilling outside the card.
+        ViewThatFits(in: .horizontal) {
+            fullRow
+            stackedRows
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spoken)
+    }
+
+    private var nameText: some View {
+        Text(gesture.name.isEmpty ? "Untitled" : gesture.name)
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(Theme.text)
+            .lineLimit(1)
+            .truncationMode(.tail)
+    }
+
+    private var fullRow: some View {
         HStack(spacing: 7) {
             word("Hold")
             KeycapRow(display: trigger.symbol, size: 11)
             separator
             word("draw")
             miniGlyph
-            Text(gesture.name.isEmpty ? "Untitled" : gesture.name)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Theme.accent(gesture.hue))
+            nameText
             separator
             word("in")
             ScopeBadge(scope: gesture.scope)
-            Image(systemName: "arrow.right")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(Theme.tertiary)
+            arrow
             actionChip
         }
-        .lineLimit(1)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(spoken)
+        .fixedSize(horizontal: true, vertical: false)
+    }
+
+    private var stackedRows: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 7) {
+                word("Hold")
+                KeycapRow(display: trigger.symbol, size: 11).fixedSize()
+                word("and draw")
+                miniGlyph
+                nameText
+            }
+            HStack(spacing: 7) {
+                ScopeBadge(scope: gesture.scope).fixedSize()
+                arrow
+                actionChip
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var arrow: some View {
+        Image(systemName: "arrow.right")
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundStyle(Theme.tertiary)
     }
 
     private func word(_ s: String) -> some View {
@@ -456,9 +496,13 @@ struct ActionSentence: View {
                 .foregroundStyle(Theme.accent(gesture.hue))
             Text(gesture.action.title)
                 .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Color.white.opacity(0.92))
+                .foregroundStyle(Theme.text)
+                .lineLimit(1)
+                .truncationMode(.tail)
             if let keys = keyDisplay(for: gesture.action) {
                 KeycapRow(display: keys, size: 10)
+                    .fixedSize()
+                    .layoutPriority(1)
             }
         }
     }

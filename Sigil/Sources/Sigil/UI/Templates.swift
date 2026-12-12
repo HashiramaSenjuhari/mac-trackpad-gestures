@@ -31,10 +31,13 @@ struct ActionSummaryLine: View {
                 .frame(width: 16)
             Text(action.title)
                 .font(.system(size: compact ? 12 : 13, weight: .medium))
-                .foregroundStyle(Color.white.opacity(0.88))
+                .foregroundStyle(Theme.text.opacity(0.88))
                 .lineLimit(1)
+                .truncationMode(.tail)
             if let keys = sigilKeycapText(for: action) {
                 KeycapRow(display: keys, size: 10)
+                    .fixedSize()
+                    .layoutPriority(1)
             }
         }
     }
@@ -69,6 +72,8 @@ struct TemplateCardBody: View {
             VStack(alignment: .leading, spacing: 5) {
                 Text(template.name)
                     .font(Theme.rounded(17, .semibold))
+                    .lineLimit(1)
+                    .truncationMode(.tail)
                 ActionSummaryLine(action: template.action, hue: template.hue, compact: true)
             }
         }
@@ -143,7 +148,7 @@ private struct TemplateGalleryCard: View {
                 if added {
                     Label("Added", systemImage: "checkmark")
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(Color(red: 0.35, green: 0.85, blue: 0.55))
+                        .foregroundStyle(Theme.brandLight)
                         .accessibilityLabel("\(template.name) already added")
                 } else {
                     Button(action: onAdd) {

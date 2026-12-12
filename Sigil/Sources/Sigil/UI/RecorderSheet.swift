@@ -291,9 +291,6 @@ struct RecorderSheet: View {
                     }
                     .accessibilityLabel("Gesture name")
             }
-            HueSwatches(hue: $hue)
-                .scaleEffect(0.8, anchor: .leading)
-                .frame(height: 28, alignment: .leading)
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)

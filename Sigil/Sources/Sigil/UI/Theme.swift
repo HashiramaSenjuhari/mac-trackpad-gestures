@@ -29,9 +29,18 @@ enum Theme {
         Color(hue: wrap(hue), saturation: saturation, brightness: brightness)
     }
 
-    static func accent(_ hue: Double) -> Color { color(hue, 0.62, 1.0) }
-    static func accentDeep(_ hue: Double) -> Color { color(hue + 0.07, 0.85, 0.85) }
-    static func accentSoft(_ hue: Double) -> Color { color(hue, 0.55, 1.0).opacity(0.16) }
+    // One accent for the whole app. Blue reads as calm, trustworthy and focused, and it is
+    // macOS's own accent (switches, focus rings), so Sigil feels native rather than loud.
+    // Light tint = text/icons/ink core (≈7:1 contrast on the black background);
+    // deep tint = glow and gradient tail. The `hue` arguments are kept so callers compile,
+    // but are intentionally ignored: no per-gesture rainbow.
+    static let brand = Color(red: 0.039, green: 0.518, blue: 1.0)        // #0A84FF, macOS system blue (dark)
+    static let brandLight = Color(red: 0.420, green: 0.710, blue: 1.0)   // #6BB5FF
+    static let text = Color(red: 0.961, green: 0.961, blue: 0.969)       // #F5F5F7, Apple's label white
+
+    static func accent(_ hue: Double) -> Color { brandLight }
+    static func accentDeep(_ hue: Double) -> Color { brand }
+    static func accentSoft(_ hue: Double) -> Color { brand.opacity(0.16) }
 
     static func gradient(_ hue: Double) -> LinearGradient {
         LinearGradient(colors: [accent(hue), accentDeep(hue)], startPoint: .topLeading, endPoint: .bottomTrailing)
@@ -248,7 +257,7 @@ struct ConsistencyInfo {
     static func make(_ samples: [Drawing]) -> ConsistencyInfo? {
         guard let d = Recognizer.consistency(samples) else { return nil }
         let frac = max(0.06, 1.0 - min(d, 4.0) / 4.0)
-        if d < 1.2 { return ConsistencyInfo(label: "Very consistent", fraction: frac, color: Color(red: 0.35, green: 0.85, blue: 0.55)) }
+        if d < 1.2 { return ConsistencyInfo(label: "Very consistent", fraction: frac, color: Theme.brandLight) }
         if d < 2.0 { return ConsistencyInfo(label: "Consistent", fraction: frac, color: Color(red: 0.55, green: 0.85, blue: 0.40)) }
         if d < 3.0 { return ConsistencyInfo(label: "A bit varied", fraction: frac, color: Color(red: 1.0, green: 0.74, blue: 0.30)) }
         return ConsistencyInfo(label: "Varied", fraction: frac, color: Color(red: 1.0, green: 0.45, blue: 0.40))
