@@ -90,8 +90,9 @@ public enum DemoData {
         for (si, stroke) in strokes.enumerated() {
             for (ux, uy) in stroke {
                 seed += 1
-                let jx = noise(seed * 2) * 0.008
-                let jy = noise(seed * 2 + 1) * 0.008
+                // smooth, low-frequency wobble (looks hand-drawn, not jagged)
+                let jx = 0.004 * sin(Double(seed) * 0.21 + Double(variant) * 1.3)
+                let jy = 0.004 * cos(Double(seed) * 0.17 + Double(variant) * 0.7)
                 var x = 0.5 + (ux - 0.5) * 0.30 * scale + ox + jx
                 var y = 0.5 + (uy - 0.5) * 0.45 * scale + oy + jy
                 x = min(max(x, 0), 1)

@@ -563,9 +563,8 @@ struct URLConfigurator: View {
     }
 
     private func apply() {
-        if let u = parsed {
-            action = GestureAction.openURL(u.absoluteString)
-        }
+        // Invalid/empty input must not leave an older valid URL bound.
+        action = GestureAction.openURL(parsed?.absoluteString ?? "")
     }
 }
 
@@ -688,7 +687,7 @@ struct ShortcutConfigurator: View {
                     .sigilCard(radius: 8, fill: Theme.panelRaised)
                     .onChange(of: manual) { _, v in
                         let t = v.trimmingCharacters(in: .whitespacesAndNewlines)
-                        if !t.isEmpty { action = GestureAction.shortcut(name: t) }
+                        action = GestureAction.shortcut(name: t)   // empty → incomplete, can't be saved
                     }
             }
         }

@@ -69,6 +69,17 @@ enum TriggerKey: String, CaseIterable, Identifiable {
         let current = CGEventSource.flagsState(.combinedSessionState).intersection(relevant)
         return current == requiredFlags
     }
+
+    enum State { case held, released, extraModifiers }
+
+    /// released = a required trigger key is up; extraModifiers = trigger still down
+    /// but another modifier was added (e.g. ⇧ for a ⌥⇧ shortcut) — not a gesture.
+    func state() -> State {
+        let relevant: CGEventFlags = [.maskCommand, .maskControl, .maskAlternate, .maskShift, .maskSecondaryFn]
+        let current = CGEventSource.flagsState(.combinedSessionState).intersection(relevant)
+        if !current.isSuperset(of: requiredFlags) { return .released }
+        return current == requiredFlags ? .held : .extraModifiers
+    }
 }
 
 // MARK: - Prefs
@@ -198,15 +209,17 @@ final class DrawingEngine: ObservableObject {
             if drawing { penUp() }
         }
 
-        let held = Prefs.trigger.isHeld()
+        let trigger = Prefs.trigger.state()
         let active = recording || Prefs.enabled
         if drawing {
             if !active {
                 abortDrawing()      // gestures switched off mid-draw: never run the action
-            } else if !held {
+            } else if trigger == .extraModifiers {
+                abortDrawing()      // user is pressing a keyboard shortcut, not drawing
+            } else if trigger == .released {
                 release()
             }
-        } else if held && active {
+        } else if trigger == .held && active {
             begin()
         }
     }
