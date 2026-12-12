@@ -334,18 +334,23 @@ struct StatusCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 6) {
+            // Title on one line, detail underneath — the sidebar is narrow.
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Circle()
                     .fill(statusColor)
                     .frame(width: 7, height: 7)
-                Text(statusTitle)
-                    .font(.subheadline)
-                    .foregroundStyle(Color.primary)
-                Text(statusDetail)
-                    .font(.caption)
-                    .foregroundStyle(Theme.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
+                    .alignmentGuide(.firstTextBaseline) { d in d[VerticalAlignment.center] + 4 }
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(statusTitle)
+                        .font(.subheadline)
+                        .foregroundStyle(Color.primary)
+                        .lineLimit(1)
+                    Text(statusDetail)
+                        .font(.caption)
+                        .foregroundStyle(Theme.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                }
                 Spacer(minLength: 0)
             }
             Toggle("Practice", isOn: $practice)
