@@ -40,7 +40,9 @@ jobs:
         run: swift test
 
       - name: Import stable signing identity
-        if: env.HAS_SIGNING_CERT == 'true'
+        # Only builds of main (push or manual run) get the persistent identity;
+        # other branches and pull requests stay ad-hoc signed.
+        if: env.HAS_SIGNING_CERT == 'true' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         env:
           P12_B64: ${{ secrets.SIGIL_SIGNING_P12 }}
           P12_PASSWORD: ${{ secrets.SIGIL_SIGNING_PASSWORD }}
